@@ -50,6 +50,7 @@ private fun mgMovementName(t: String) = when(t) {
     "funding" -> "تمويل عهدة"
     "expense" -> "مصروف"
     "return" -> "رد مبلغ / تصفية"
+    "reimbursement" -> "صرف مستحقات موظف"
     else -> "حركة مالية"
 }
 
