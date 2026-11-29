@@ -114,12 +114,12 @@ internal fun FinancialReportsScreen(onBack: () -> Unit) {
                 it.getString("status") == "active" &&
                     !(it.getString("type") == "expense" && it.getString("expenseId")?.let { id -> id in existingExpenseIds } == true)
             }.mapNotNull { doc ->
-                val type = when (doc.getString("type")) {
-                    "funding" -> "تمويل عهدة"
-                    "return" -> "رد مبلغ"
-                    "reimbursement" -> "صرف مستحقات موظف"
-                    "settlement" -> "تسوية"
-                    "expense" -> "مصروف"
+                val type = when {
+                    doc.getString("type") == "return" && doc.getString("settlementDirection") == "factory_pays_employee" -> "صرف مستحقات موظف"
+                    doc.getString("type") == "funding" -> "تمويل عهدة"
+                    doc.getString("type") == "return" -> "رد مبلغ"
+                    doc.getString("type") == "settlement" -> "تسوية"
+                    doc.getString("type") == "expense" -> "مصروف"
                     else -> null
                 } ?: return@mapNotNull null
                 FinancialReportRow(
