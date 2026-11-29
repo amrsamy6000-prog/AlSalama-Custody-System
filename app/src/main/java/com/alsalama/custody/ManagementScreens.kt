@@ -140,7 +140,6 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     var saving by remember { mutableStateOf(false) }
     var settlementCompleted by remember(employee) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var notes by remember { mutableStateOf("تصفية عهدة نهائية") }
     var message by remember { mutableStateOf<String?>(null) }
     DisposableEffect(employee) {
         val db = FirebaseFirestore.getInstance()
@@ -172,73 +171,43 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     val reimbursements = movements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
     val ledgerExpense = movements.filter { it.type == "expense" }.sumOf { it.amount }
     val totalExpenses = ledgerExpense + expenses.filter { it.id !in linkedIds }.sumOf { it.amount }
-    // A positive balance is money owed back to the factory; a negative balance is owed to the employee.
     val remaining = funding - totalExpenses - returned + reimbursements
     val settlementAmount = kotlin.math.abs(remaining)
     val hasSettlement = settlementAmount > 0.009 && !settlementCompleted
     val employeeIsOwed = remaining < -0.009
+    val settlementColor = if (employeeIsOwed) Color(0xFFB42318) else Color(0xFF16804A)
 
     Surface(Modifier.fillMaxSize(), color = MgBg) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
-            TextButton(onClick = onBack) { Text("رجوع", color = MgGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-            Text("تصفية عهدة $employee", color = MgDark, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("مراجعة الحساب وتحديد المبلغ النهائي المستحق", color = MgMuted, fontSize = 16.sp)
-            Spacer(Modifier.height(20.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                Text("رجوع", color = MgGreen, fontSize = 15.sp)
+            }
+            Text("تصفية عهدة $employee", color = MgDark, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
             if (loading) {
-                Box(Modifier.fillMaxWidth().height(130.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MgGreen) }
+                Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MgGreen)
+                }
             } else {
                 SummaryLine("إجمالي التمويل", funding)
                 SummaryLine("إجمالي المصروفات", totalExpenses)
                 SummaryLine("الرصيد المتبقي", remaining, true)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 if (hasSettlement) {
-                    Card(
-                        Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (employeeIsOwed) Color(0xFFFFE9E7) else Color(0xFFE4F3E9)
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (employeeIsOwed) "💵  مستحقات الموظف لدى المصنع" else "💰  مبلغ مستحق للمصنع",
-                                color = if (employeeIsOwed) Color(0xFFB42318) else Color(0xFF176B45),
-                                fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                if (employeeIsOwed) "$employee ليه عندك" else "كده ليك عند $employee",
-                                color = MgDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(mgMoney(settlementAmount) + " جنيه",
-                                color = if (employeeIsOwed) Color(0xFFB42318) else Color(0xFF176B45),
-                                fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (employeeIsOwed) "الموظف دفع من جيبه أكثر من قيمة العهدة، والمصنع يسدد له هذا المبلغ عند التصفية."
-                                else "المبلغ المتبقي من العهدة مع الموظف، ويتم توريده للمصنع عند التصفية.",
-                                color = MgDark, fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    OutlinedTextField(
-                        notes, { notes = it; message = null }, Modifier.fillMaxWidth().heightIn(min = 62.dp),
-                        label = { Text("ملاحظات التصفية (اختياري)", fontSize = 15.sp) },
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp)
+                    Text(
+                        if (employeeIsOwed) "$employee ليه عندك ${mgMoney(settlementAmount)} جنيه"
+                        else "كده ليك ${mgMoney(settlementAmount)} جنيه عند $employee",
+                        color = settlementColor,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = {
                             if (!saving && hasSettlement) {
                                 saving = true
-                                val transactionType = "return"
-                                val settlementNote = if (employeeIsOwed)
-                                    "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة"
                                 val data = hashMapOf<String, Any>(
-                                    "type" to transactionType,
+                                    "type" to "return",
                                     "employeeName" to canonicalEmployee,
                                     "amount" to settlementAmount,
                                     "currency" to "EGP",
@@ -246,7 +215,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                                     "createdAt" to FieldValue.serverTimestamp(),
                                     "createdAtLocal" to Date(),
                                     "status" to "active",
-                                    "notes" to listOf(settlementNote, notes.trim()).filter { it.isNotBlank() }.joinToString(" - "),
+                                    "notes" to if (employeeIsOwed) "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة",
                                     "settlementFinal" to true,
                                     "settlementDirection" to if (employeeIsOwed) "factory_pays_employee" else "employee_pays_factory"
                                 )
@@ -255,9 +224,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                                     .addOnSuccessListener {
                                         saving = false
                                         settlementCompleted = true
-                                        message = if (employeeIsOwed)
-                                            "تم تسجيل صرف مستحقات $employee وإتمام التصفية."
-                                        else "تم تسجيل استرداد المبلغ من $employee وإتمام التصفية."
+                                        message = "تمت التصفية بنجاح"
                                     }.addOnFailureListener { ex ->
                                         saving = false
                                         message = "تعذر تسجيل التصفية: " + (ex.localizedMessage ?: "راجع الاتصال")
@@ -265,33 +232,24 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                             }
                         },
                         enabled = !saving && hasSettlement,
-                        modifier = Modifier.fillMaxWidth().height(64.dp),
-                        shape = RoundedCornerShape(17.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = if (employeeIsOwed) Color(0xFFB42318) else MgGreen)
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MgGreen)
                     ) {
-                        Text(
-                            if (saving) "جارٍ تسجيل التصفية..." else if (employeeIsOwed)
-                                "تأكيد صرف مستحقات الموظف وإغلاق العهدة"
-                            else "تأكيد استرداد المبلغ وإغلاق العهدة",
-                            fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center
-                        )
+                        Text(if (saving) "جارٍ الحفظ..." else "تأكيد التصفية", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    Card(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F3E9)),
-                        shape = RoundedCornerShape(18.dp)) {
-                        Text("العهدة متصفية حسابيًا بالفعل، ولا يوجد مبلغ مستحق لأي طرف.",
-                            Modifier.fillMaxWidth().padding(22.dp), color = Color(0xFF176B45),
-                            fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 28.sp)
-                    }
+                    Text(
+                        if (settlementCompleted) "تمت التصفية" else "لا يوجد مبلغ متبقٍ للتصفية",
+                        color = MgGreen, fontSize = 16.sp, fontWeight = FontWeight.Medium
+                    )
                 }
                 if (message != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(message.orEmpty(), color = MgGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(message.orEmpty(), color = MgGreen, fontSize = 14.sp)
                 }
             }
-            if (error != null) Text("تنبيه: " + error, color = Color(0xFFB45309), fontSize = 14.sp)
-            Spacer(Modifier.height(18.dp))
+            if (error != null) Text(error.orEmpty(), color = Color(0xFFB45309), fontSize = 13.sp)
         }
     }
 }
@@ -303,19 +261,12 @@ private fun SummaryLine(label: String, value: Double, emphasize: Boolean = false
         value < -0.009 -> Color(0xFFB42318)
         else -> Color(0xFF16804A)
     }
-    val background = when {
-        !emphasize -> Color.White
-        value < -0.009 -> Color(0xFFFFE9E7)
-        else -> Color(0xFFE4F3E9)
-    }
-    Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = background),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (emphasize) 2.dp else 1.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 19.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = MgDark, fontSize = 18.sp, fontWeight = if (emphasize) FontWeight.ExtraBold else FontWeight.Bold)
-            Text(mgMoney(value) + " جنيه", color = valueColor, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = MgDark, fontSize = 16.sp, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium)
+            Text(mgMoney(value) + " جنيه", color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
+        Divider(color = Color(0xFFE2E7E4), thickness = 1.dp)
     }
 }
 
