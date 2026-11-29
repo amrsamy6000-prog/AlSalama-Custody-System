@@ -878,99 +878,84 @@ private fun ExpenseEntryCard(
     isNew: Boolean,
     isHistorical: Boolean = false
 ) {
-    val categoryName = displayExpenseCategory(item.category)
+    val cardBackground = if (isHistorical) Color(0xFFE1E4E7) else Color.White
+    val mainTextColor = if (isHistorical) Color(0xFF303943) else SalamaDark
+    val amountColor = if (isHistorical) Color(0xFF3E4853) else SalamaGreen
+    val secondaryTextColor = if (isHistorical) Color(0xFF525D68) else MutedText
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isNew) Color.White else Color(0xFFF1F2F2)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBackground),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Text(
                     item.description,
                     modifier = Modifier.weight(1f),
-                    color = SalamaDark,
-                    fontSize = 22.sp,
+                    color = mainTextColor,
+                    fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 29.sp
+                    lineHeight = 31.sp
                 )
                 if (isHistorical || isNew) {
-                    Spacer(modifier = Modifier.size(7.dp))
+                    Spacer(modifier = Modifier.size(8.dp))
                     Text(
                         if (isHistorical) "مصروف قديم" else "جديد",
                         modifier = Modifier
                             .background(
-                                if (isHistorical) Color(0xFFE9E3DA) else Color(0xFFDDEBE1),
+                                if (isHistorical) Color(0xFFCDD2D8) else Color(0xFFDDEBE1),
                                 RoundedCornerShape(8.dp)
                             )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        color = if (isHistorical) Color(0xFF76634F) else Color(0xFF35634A),
-                        fontSize = 11.sp,
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        color = if (isHistorical) Color(0xFF35404B) else Color(0xFF35634A),
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(5.dp))
+
+            Spacer(modifier = Modifier.height(9.dp))
             Text(
-                (if (isHistorical) "المبلغ القديم: " else "") +
-                    formatExpenseAmount(item.amount) + " جنيه",
-                color = if (isHistorical) Color(0xFF806B55) else SalamaGreen,
-                fontSize = 19.sp,
+                formatExpenseAmount(item.amount) + " جنيه",
+                color = amountColor,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                item.createdAt?.let { date ->
-                    val calendar = Calendar.getInstance().apply { time = date }
-                    val period = if (calendar.get(Calendar.HOUR_OF_DAY) < 12) "صباحًا" else "مساءً"
+
+            item.createdAt?.let { date ->
+                Spacer(modifier = Modifier.height(9.dp))
+                val calendar = Calendar.getInstance().apply { time = date }
+                val period = if (calendar.get(Calendar.HOUR_OF_DAY) < 12) "صباحًا" else "مساءً"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         SimpleDateFormat("hh:mm", Locale.US).format(date) + " " + period,
-                        color = MutedText,
-                        fontSize = 12.sp
+                        color = secondaryTextColor,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
                     )
+                    if (item.pendingSync) {
+                        Spacer(modifier = Modifier.size(9.dp))
+                        Text(
+                            "بانتظار المزامنة",
+                            modifier = Modifier
+                                .background(Color(0xFFDCE5F0), RoundedCornerShape(7.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            color = Color(0xFF294C75),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-                if (item.needsManagerReview) {
-                    Spacer(modifier = Modifier.size(5.dp))
-                    Text(
-                        "يحتاج مراجعة",
-                        modifier = Modifier
-                            .background(Color(0xFFFFF1D8), RoundedCornerShape(7.dp))
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                        color = Color(0xFF9A6718),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                if (item.pendingSync) {
-                    Spacer(modifier = Modifier.size(5.dp))
-                    Text(
-                        "بانتظار المزامنة",
-                        modifier = Modifier
-                            .background(Color(0xFFE7EEF9), RoundedCornerShape(7.dp))
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                        color = Color(0xFF315A91),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    categoryName,
-                    color = Color(0xFF56665E),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(expenseCategoryIcon(categoryName), fontSize = 20.sp)
             }
         }
     }
@@ -1219,17 +1204,6 @@ private fun PersonExpensesScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
-                    Button(
-                        onClick = { historyDates = historyDates.dropLast(1) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFF0F1F1),
-                            contentColor = SalamaDark
-                        )
-                    ) {
-                        Text("↩  رجوع", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
                 } else if (!loading && errorText == null && nextHistoryDate != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
