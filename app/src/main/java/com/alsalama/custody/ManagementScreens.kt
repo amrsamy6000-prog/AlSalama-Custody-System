@@ -138,6 +138,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     var movements by remember(employee) { mutableStateOf<List<ManagedMovement>>(emptyList()) }
     var loading by remember(employee) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
+    var settlementCompleted by remember(employee) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notes by remember { mutableStateOf("تصفية عهدة نهائية") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -174,7 +175,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     // A positive balance is money owed back to the factory; a negative balance is owed to the employee.
     val remaining = funding - totalExpenses - returned + reimbursements
     val settlementAmount = kotlin.math.abs(remaining)
-    val hasSettlement = settlementAmount > 0.009
+    val hasSettlement = settlementAmount > 0.009 && !settlementCompleted
     val employeeIsOwed = remaining < -0.009
 
     Surface(Modifier.fillMaxSize(), color = MgBg) {
@@ -253,6 +254,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                                     .document(UUID.randomUUID().toString()).set(data)
                                     .addOnSuccessListener {
                                         saving = false
+                                        settlementCompleted = true
                                         message = if (employeeIsOwed)
                                             "تم تسجيل صرف مستحقات $employee وإتمام التصفية."
                                         else "تم تسجيل استرداد المبلغ من $employee وإتمام التصفية."
