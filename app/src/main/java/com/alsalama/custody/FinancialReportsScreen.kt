@@ -291,10 +291,10 @@ private fun drawPdfText(
     text: String,
     x: Float,
     y: Float,
-    width: Int,
+    width: Float,
     paint: TextPaint
 ): Float {
-    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
         .setTextDirection(TextDirectionHeuristics.RTL)
         .setIncludePad(false)
