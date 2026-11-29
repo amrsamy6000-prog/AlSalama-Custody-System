@@ -1124,6 +1124,7 @@ private fun PersonExpensesScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth()
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = if (selectedHistoryDate == null) 10.dp else 8.dp)
+                    .padding(bottom = 28.dp)
             ) {
                 if (selectedHistoryDate == null) {
                     TopBar(onSignOut)
