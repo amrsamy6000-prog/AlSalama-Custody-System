@@ -205,6 +205,8 @@ internal fun FinancialActionsScreen(
     onFundCustody: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenReview: () -> Unit,
+    onOpenAllExpenses: () -> Unit,
     onBack: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -221,6 +223,8 @@ internal fun FinancialActionsScreen(
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
             FinanceAction("▤", "التقارير المالية", "التقارير اليومية والشهرية والسنوية", onOpenReports)
             FinanceAction("🔔", "الإشعارات وسجل الحركة", "آخر التمويلات والمصروفات والتسويات", onOpenNotifications)
+            FinanceAction("◷", "مراجعة المصروفات", "المصروفات التي تحتاج مراجعة إدارية", onOpenReview)
+            FinanceAction("▤", "كل المصروفات", "عرض وبحث في جميع المصروفات المسجلة", onOpenAllExpenses)
         }
     }
 }
