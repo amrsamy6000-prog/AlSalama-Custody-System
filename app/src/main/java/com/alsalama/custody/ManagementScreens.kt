@@ -344,7 +344,7 @@ internal fun ActivityNotificationsScreen(allowedEmployees: List<String>?, onBack
                     (allowedEmployees == null || it.getString("employeeName") in allowedEmployees) }
                     .map { d -> ManagedMovement(d.id, d.getString("employeeName").orEmpty(), d.getString("type").orEmpty(),
                         (d.get("amount") as? Number)?.toDouble() ?: 0.0, d.getString("notes").orEmpty(),
-                        d.getString("expenseId"), mgDate(d)) }
+                        d.getString("expenseId"), d.getString("settlementDirection"), mgDate(d)) }
                 loading = false
             }
         }
