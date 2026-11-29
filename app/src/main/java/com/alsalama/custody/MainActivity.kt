@@ -337,6 +337,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             FinancialActionsScreen(
                 onFundCustody = { showFinancialActions = false; showFunding = true },
                 onOpenReports = { showFinancialActions = false; showReports = true },
+                onOpenNotifications = { showFinancialActions = false; showNotifications = true },
                 onBack = { showFinancialActions = false },
                 onSignOut = onSignOut
             )
