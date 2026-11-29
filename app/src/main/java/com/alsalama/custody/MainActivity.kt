@@ -263,6 +263,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showFunding by remember(account.code) { mutableStateOf(false) }
     var showFinancialActions by remember(account.code) { mutableStateOf(false) }
     var showReports by remember(account.code) { mutableStateOf(false) }
+    var showNotifications by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
     val isExpenseUser = account.displayName == "عمرو سامي" ||
@@ -270,11 +271,12 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showReports || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showReports || showNotifications || professionalMode
     ) {
         when {
             showSettlement -> showSettlement = false
             showReports -> showReports = false
+            showNotifications -> showNotifications = false
             showFunding -> showFunding = false
             showFinancialActions -> showFinancialActions = false
             openedSection != null -> openedSection = null
@@ -286,24 +288,37 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     }
 
     if (showSettlement) {
-        SimplePlaceholderPage(
-            title = "تصفية عهدة ${selectedPerson.orEmpty()}",
-            description = "هنا هتظهر مراجعة العهدة وإجمالي التمويل والمصروف والمتبقي قبل اعتماد التصفية.",
-            onBack = { showSettlement = false }
-        )
+        CustodySettlementScreen(employee = selectedPerson.orEmpty(), createdBy = account.displayName, onBack = { showSettlement = false })
         return
     }
 
     if (openedSection != null) {
-        SimplePlaceholderPage(
-            title = openedSection.orEmpty(),
-            description = "هنضيف وظائف القسم وبياناته الفعلية في المرحلة التالية، مع الحفاظ على سهولة الاستخدام.",
-            onBack = { openedSection = null }
-        )
+        when (openedSection) {
+            "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
+                ManagedExpensesScreen(openedSection.orEmpty(), null, false) { openedSection = null }
+            "مراجعة المصروفات غير المصنفة" ->
+                ManagedExpensesScreen(openedSection.orEmpty(), null, true) { openedSection = null }
+            "التقارير والإعدادات" -> FinancialReportsScreen(onBack = { openedSection = null })
+            "إدارة المستخدمين والصلاحيات" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            "الاطلاع على بياناته المالية فقط" ->
+                ManagedExpensesScreen("مصروفاتي", listOf(account.displayName), false) { openedSection = null }
+            "تسجيل مصروفاته ومصروفات أحمد حسن", "تسجيل مصروفاته الشخصية" ->
+                ExpenseQuickEntryScreen(
+                    account = account,
+                    onProfessional = { openedSection = null },
+                    onSignOut = onSignOut,
+                    allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
+                )
+            else -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+        }
         return
     }
 
     if (isFinance) {
+        if (showNotifications) {
+            ActivityNotificationsScreen(null) { showNotifications = false }
+            return
+        }
         if (showReports) {
             FinancialReportsScreen(onBack = { showReports = false })
             return
@@ -347,6 +362,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         ExpenseQuickEntryScreen(
             account = account,
             onProfessional = { professionalMode = true },
+            allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله",
             onSignOut = onSignOut
         )
         return
@@ -393,6 +409,16 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                         Text(section, modifier = Modifier.weight(1f).padding(horizontal = 15.dp), color = SalamaDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text("‹", color = SalamaGreen, fontSize = 26.sp)
                     }
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { showNotifications = true },
+                shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔔", fontSize = 21.sp)
+                    Text("سجل الإشعارات والحركات", modifier = Modifier.weight(1f).padding(horizontal = 12.dp), color = SalamaDark, fontWeight = FontWeight.Bold)
+                    Text("‹", color = SalamaGreen, fontSize = 24.sp)
                 }
             }
             if (isExpenseUser) {
@@ -534,10 +560,12 @@ private fun playSalamaIntroSound() {
 private fun ExpenseQuickEntryScreen(
     account: LoginAccount,
     onProfessional: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    allowBeneficiarySelection: Boolean = false
 ) {
     var amount by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
+    var selectedBeneficiary by remember(account.code) { mutableStateOf(account.displayName) }
     var isSaving by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
     var lastSuccessMessage by remember { mutableStateOf<String?>(null) }
@@ -569,6 +597,19 @@ private fun ExpenseQuickEntryScreen(
             Spacer(modifier = Modifier.height(6.dp))
             Text("حساب ${account.displayName}", color = MutedText, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(28.dp))
+            if (allowBeneficiarySelection) {
+                Text("المصروف يخص", color = SalamaDark, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    listOf(account.displayName, "أحمد حسن").forEach { name ->
+                        Card(Modifier.weight(1f).clickable { selectedBeneficiary = name },
+                            colors = CardDefaults.cardColors(containerColor = if (selectedBeneficiary == name) Color(0xFFE2F1E8) else Color.White),
+                            shape = RoundedCornerShape(12.dp)) {
+                            Text(name, modifier = Modifier.fillMaxWidth().padding(12.dp), color = SalamaDark, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             OutlinedTextField(
                 value = details, onValueChange = { details = it },
                 modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) saveMessage = null }, minLines = 2,
@@ -607,8 +648,10 @@ private fun ExpenseQuickEntryScreen(
                             "description" to cleanDetails,
                             "amount" to cleanAmount,
                             "currency" to "EGP",
-                            "employeeName" to account.displayName,
+                            "employeeName" to selectedBeneficiary,
                             "employeeCode" to account.code,
+                            "recordedBy" to account.displayName,
+                            "createdBy" to account.displayName,
                             "category" to classification.category,
                             "needsManagerReview" to classification.needsManagerReview,
                             "reviewStatus" to if (classification.needsManagerReview) "pending" else "not_required",
