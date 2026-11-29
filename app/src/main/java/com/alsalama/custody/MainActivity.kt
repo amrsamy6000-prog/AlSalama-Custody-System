@@ -1094,30 +1094,23 @@ private fun PersonExpensesScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF176B55)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Text(
+                    if (selectedHistoryDate == null) "مصروفات $person اليوم" else "مصروفات $person",
+                    color = SalamaDark,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                if (selectedHistoryDate != null) {
                     Text(
-                        "مصروفات $person",
-                        color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        (if (selectedHistoryDate == null) "اليوم " else "يوم ") +
-                            SimpleDateFormat("dd/MM/yyyy", Locale.US).format(displayedDate),
-                        color = Color(0xFFD8F0E4),
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
+                        "يوم " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(displayedDate),
+                        color = MutedText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
                 }
