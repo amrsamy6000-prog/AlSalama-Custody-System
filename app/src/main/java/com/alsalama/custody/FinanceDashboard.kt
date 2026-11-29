@@ -55,7 +55,8 @@ private data class CustodyMovement(
     val employeeName: String,
     val type: String,
     val amount: Double,
-    val expenseId: String?
+    val expenseId: String?,
+    val settlementDirection: String? = null
 )
 
 private fun financeEmployeeAliases(name: String): List<String> = when (name) {
@@ -107,7 +108,8 @@ internal fun FinanceDashboardScreen(
                             it.getString("employeeName").orEmpty(),
                             it.getString("type").orEmpty(),
                             it.getDouble("amount") ?: 0.0,
-                            it.getString("expenseId")
+                            it.getString("expenseId"),
+                            it.getString("settlementDirection")
                         )
                     }
                     loading = false
@@ -118,8 +120,8 @@ internal fun FinanceDashboardScreen(
     }
 
     val totalFunding = movements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = movements.filter { it.type == "return" }.sumOf { it.amount }
-    val totalReimbursements = movements.filter { it.type == "reimbursement" }.sumOf { it.amount }
+    val totalReturns = movements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val totalReimbursements = movements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
     // New expenses are counted from the unified ledger. Older expenses remain visible
     // through the expenses collection until they have a matching ledger movement.
     val linkedExpenseIds = movements.asSequence()
