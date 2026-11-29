@@ -101,8 +101,7 @@ internal fun FinancialReportsScreen(onBack: () -> Unit) {
         var expenseDocs: List<com.google.firebase.firestore.DocumentSnapshot> = emptyList()
         var movementDocs: List<com.google.firebase.firestore.DocumentSnapshot> = emptyList()
         fun refresh() {
-            val linkedIds = movementDocs.filter { it.getString("type") == "expense" }
-                .mapNotNull { it.getString("expenseId") }.toSet()
+            val existingExpenseIds = expenseDocs.map { it.id }.toSet()
             val expenseRows = expenseDocs.filter { it.getString("status") == "active" }.map { doc ->
                 FinancialReportRow(
                     doc.id, reportDate(doc), doc.getString("employeeName").orEmpty(),
@@ -113,7 +112,7 @@ internal fun FinancialReportsScreen(onBack: () -> Unit) {
             }
             val movementRows = movementDocs.filter {
                 it.getString("status") == "active" &&
-                    !(it.getString("type") == "expense" && it.getString("expenseId")?.let { id -> id in linkedIds } == true)
+                    !(it.getString("type") == "expense" && it.getString("expenseId")?.let { id -> id in existingExpenseIds } == true)
             }.mapNotNull { doc ->
                 val type = when (doc.getString("type")) {
                     "funding" -> "تمويل عهدة"
