@@ -1,6 +1,9 @@
 name: Android Debug Build
 
 on:
+  pull_request:
+    branches:
+      - setup/android-app-foundation
   push:
     branches:
       - setup/android-app-foundation
