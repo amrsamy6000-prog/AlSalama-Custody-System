@@ -119,6 +119,7 @@ internal fun FinanceDashboardScreen(
 
     val totalFunding = movements.filter { it.type == "funding" }.sumOf { it.amount }
     val totalReturns = movements.filter { it.type == "return" }.sumOf { it.amount }
+    val totalReimbursements = movements.filter { it.type == "reimbursement" }.sumOf { it.amount }
     // New expenses are counted from the unified ledger. Older expenses remain visible
     // through the expenses collection until they have a matching ledger movement.
     val linkedExpenseIds = movements.asSequence()
@@ -128,7 +129,7 @@ internal fun FinanceDashboardScreen(
     val ledgerExpenses = movements.filter { it.type == "expense" }.sumOf { it.amount }
     val legacyExpenses = expenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalExpenses = ledgerExpenses + legacyExpenses
-    val remaining = totalFunding - totalExpenses - totalReturns
+    val remaining = totalFunding - totalExpenses - totalReturns + totalReimbursements
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
         Column(
