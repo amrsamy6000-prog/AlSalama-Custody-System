@@ -839,7 +839,8 @@ private data class ExpenseRecord(
 private data class PersonCustodyMovement(
     val type: String,
     val amount: Double,
-    val expenseId: String?
+    val expenseId: String?,
+    val settlementDirection: String? = null
 )
 
 private fun formatExpenseAmount(amount: Double): String =
@@ -1052,7 +1053,8 @@ private fun PersonExpensesScreen(
                             PersonCustodyMovement(
                                 type = doc.getString("type").orEmpty(),
                                 amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
-                                expenseId = doc.getString("expenseId")
+                                expenseId = doc.getString("expenseId"),
+                                settlementDirection = doc.getString("settlementDirection")
                             )
                         }
                     movementsLoaded = true
@@ -1074,8 +1076,8 @@ private fun PersonExpensesScreen(
     }
     val nextHistoryDate = previousAvailableExpenseDay(expenses, displayedDate)
     val totalFunding = custodyMovements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = custodyMovements.filter { it.type == "return" }.sumOf { it.amount }
-    val totalReimbursements = custodyMovements.filter { it.type == "reimbursement" }.sumOf { it.amount }
+    val totalReturns = custodyMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val totalReimbursements = custodyMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
     val linkedExpenseIds = custodyMovements.filter { it.type == "expense" }
         .mapNotNull { it.expenseId }.toSet()
     val ledgerExpenses = custodyMovements.filter { it.type == "expense" }.sumOf { it.amount }
