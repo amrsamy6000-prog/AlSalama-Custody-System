@@ -117,6 +117,7 @@ internal fun FinancialReportsScreen(onBack: () -> Unit) {
                 val type = when (doc.getString("type")) {
                     "funding" -> "تمويل عهدة"
                     "return" -> "رد مبلغ"
+                    "reimbursement" -> "صرف مستحقات موظف"
                     "settlement" -> "تسوية"
                     "expense" -> "مصروف"
                     else -> null
