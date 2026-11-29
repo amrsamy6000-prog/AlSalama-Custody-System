@@ -900,9 +900,9 @@ private fun ExpenseEntryCard(
                     item.description,
                     modifier = Modifier.weight(1f),
                     color = mainTextColor,
-                    fontSize = 23.sp,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 31.sp
+                    lineHeight = 33.sp
                 )
                 if (isHistorical || isNew) {
                     Spacer(modifier = Modifier.size(8.dp))
@@ -925,7 +925,7 @@ private fun ExpenseEntryCard(
             Text(
                 formatExpenseAmount(item.amount) + " جنيه",
                 color = amountColor,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
@@ -1075,12 +1075,13 @@ private fun PersonExpensesScreen(
     val nextHistoryDate = previousAvailableExpenseDay(expenses, displayedDate)
     val totalFunding = custodyMovements.filter { it.type == "funding" }.sumOf { it.amount }
     val totalReturns = custodyMovements.filter { it.type == "return" }.sumOf { it.amount }
+    val totalReimbursements = custodyMovements.filter { it.type == "reimbursement" }.sumOf { it.amount }
     val linkedExpenseIds = custodyMovements.filter { it.type == "expense" }
         .mapNotNull { it.expenseId }.toSet()
     val ledgerExpenses = custodyMovements.filter { it.type == "expense" }.sumOf { it.amount }
     val legacyExpenses = expenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalPersonExpenses = ledgerExpenses + legacyExpenses
-    val remainingCustody = totalFunding - totalPersonExpenses - totalReturns
+    val remainingCustody = totalFunding - totalPersonExpenses - totalReturns + totalReimbursements
 
     androidx.compose.runtime.SideEffect {
         visibleExpenseIds = visibleExpenseIds + displayedExpenses.map { it.id }
@@ -1091,32 +1092,32 @@ private fun PersonExpensesScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (selectedHistoryDate != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF176B55)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            "مصروفات $person",
-                            color = SalamaDark,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            "يوم " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(selectedHistoryDate),
-                            color = SalamaGreen,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Text(
+                        "مصروفات $person",
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        (if (selectedHistoryDate == null) "اليوم " else "يوم ") +
+                            SimpleDateFormat("dd/MM/yyyy", Locale.US).format(displayedDate),
+                        color = Color(0xFFD8F0E4),
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
             Column(
@@ -1127,12 +1128,6 @@ private fun PersonExpensesScreen(
                 if (selectedHistoryDate == null) {
                     TopBar(onSignOut)
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        "مصروفات $person اليوم",
-                        color = SalamaDark,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                     Spacer(modifier = Modifier.height(12.dp))
                     PersonFinancialSummaryCard(
                         funding = if (movementsLoaded) formatExpenseAmount(totalFunding) else "—",
@@ -1193,14 +1188,14 @@ private fun PersonExpensesScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = { historyDates = historyDates + nextHistoryDate },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(13.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF0F1F1),
-                                contentColor = SalamaDark
+                                containerColor = Color(0xFFDDEFE5),
+                                contentColor = Color(0xFF145C43)
                             )
                         ) {
-                            Text("◷  عرض اليوم الأقدم", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("◷  عرض اليوم الأقدم", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1208,14 +1203,14 @@ private fun PersonExpensesScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = { historyDates = historyDates + nextHistoryDate },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFF0F1F1),
-                            contentColor = SalamaDark
+                            containerColor = Color(0xFFDDEFE5),
+                            contentColor = Color(0xFF145C43)
                         )
                     ) {
-                        Text("◷  عرض المصروفات السابقة", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("◷  عرض المصروفات السابقة", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 } else if (!loading && errorText == null && selectedHistoryDate != null && nextHistoryDate == null) {
                     Spacer(modifier = Modifier.height(10.dp))
