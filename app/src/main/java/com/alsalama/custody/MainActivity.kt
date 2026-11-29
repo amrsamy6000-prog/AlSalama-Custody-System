@@ -262,6 +262,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showSettlement by remember(account.code) { mutableStateOf(false) }
     var showFunding by remember(account.code) { mutableStateOf(false) }
     var showFinancialActions by remember(account.code) { mutableStateOf(false) }
+    var showReports by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
     val isExpenseUser = account.displayName == "عمرو سامي" ||
@@ -269,10 +270,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showReports || professionalMode
     ) {
         when {
             showSettlement -> showSettlement = false
+            showReports -> showReports = false
             showFunding -> showFunding = false
             showFinancialActions -> showFinancialActions = false
             openedSection != null -> openedSection = null
@@ -302,10 +304,14 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     }
 
     if (isFinance) {
+        if (showReports) {
+            FinancialReportsScreen(onBack = { showReports = false })
+            return
+        }
         if (showFinancialActions) {
             FinancialActionsScreen(
                 onFundCustody = { showFinancialActions = false; showFunding = true },
-                onOpenReports = { showFinancialActions = false; openedSection = "التقارير المالية" },
+                onOpenReports = { showFinancialActions = false; showReports = true },
                 onBack = { showFinancialActions = false },
                 onSignOut = onSignOut
             )
