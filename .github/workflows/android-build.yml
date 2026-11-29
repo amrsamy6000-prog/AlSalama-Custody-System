@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - setup/android-app-foundation
+      - features/financial-reports
     paths:
       - 'app/**'
       - 'gradle/**'
