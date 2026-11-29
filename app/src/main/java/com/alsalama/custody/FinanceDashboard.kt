@@ -204,6 +204,7 @@ internal fun FinanceDashboardScreen(
 internal fun FinancialActionsScreen(
     onFundCustody: () -> Unit,
     onOpenReports: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onBack: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -219,6 +220,7 @@ internal fun FinancialActionsScreen(
             Spacer(Modifier.height(22.dp))
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
             FinanceAction("▤", "التقارير المالية", "التقارير اليومية والشهرية والسنوية", onOpenReports)
+            FinanceAction("🔔", "الإشعارات وسجل الحركة", "آخر التمويلات والمصروفات والتسويات", onOpenNotifications)
         }
     }
 }
