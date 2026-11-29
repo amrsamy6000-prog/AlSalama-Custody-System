@@ -315,7 +315,13 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات" }
             "إدارة المستخدمين والصلاحيات" -> EmployeeDirectoryScreen { openedSection = null }
             "الاطلاع على بياناته المالية فقط" ->
-                ManagedExpensesScreen("مصروفاتي", listOf(account.displayName), false) { openedSection = null }
+                PersonExpensesScreen(
+                    person = account.displayName,
+                    onSettle = {},
+                    onBack = { openedSection = null },
+                    onSignOut = onSignOut,
+                    canSettle = false
+                )
             "تسجيل مصروفاته ومصروفات أحمد حسن", "تسجيل مصروفاته الشخصية" ->
                 ExpenseQuickEntryScreen(
                     account = account,
@@ -996,7 +1002,8 @@ private fun PersonExpensesScreen(
     person: String,
     onSettle: () -> Unit,
     onBack: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    canSettle: Boolean = true
 ) {
     val context = LocalContext.current
     val seenPreferences = remember(person) {
@@ -1248,7 +1255,7 @@ private fun PersonExpensesScreen(
                 }
             }
 
-            if (selectedHistoryDate == null) {
+            if (selectedHistoryDate == null && canSettle) {
                 Row(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
