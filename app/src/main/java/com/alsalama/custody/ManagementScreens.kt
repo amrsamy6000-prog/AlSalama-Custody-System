@@ -39,18 +39,18 @@ private data class ManagedExpense(
 )
 private data class ManagedMovement(
     val id: String, val employee: String, val type: String, val amount: Double,
-    val notes: String, val expenseId: String?, val date: Date?
+    val notes: String, val expenseId: String?, val settlementDirection: String?, val date: Date?
 )
 private fun mgDate(d: DocumentSnapshot): Date? =
     (d.getTimestamp("createdAt") ?: d.getTimestamp("createdAtLocal"))?.toDate()
         ?: (d.get("createdAtLocal") as? Date)
 private fun mgMoney(v: Double) = BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
 private fun mgDateLabel(d: Date?) = d?.let { SimpleDateFormat("yyyy/MM/dd - hh:mm a", Locale.US).format(it) } ?: "—"
-private fun mgMovementName(t: String) = when(t) {
-    "funding" -> "تمويل عهدة"
-    "expense" -> "مصروف"
-    "return" -> "رد مبلغ / تصفية"
-    "reimbursement" -> "صرف مستحقات موظف"
+private fun mgMovementName(t: String, direction: String? = null) = when {
+    t == "return" && direction == "factory_pays_employee" -> "صرف مستحقات موظف"
+    t == "funding" -> "تمويل عهدة"
+    t == "expense" -> "مصروف"
+    t == "return" -> "رد مبلغ / تصفية"
     else -> "حركة مالية"
 }
 
@@ -159,7 +159,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                 movements = snap.documents.filter { it.getString("employeeName") in employeeAliases && it.getString("status") == "active" }
                     .map { d -> ManagedMovement(d.id, employee, d.getString("type").orEmpty(),
                         (d.get("amount") as? Number)?.toDouble() ?: 0.0, d.getString("notes").orEmpty(),
-                        d.getString("expenseId"), mgDate(d)) }
+                        d.getString("expenseId"), d.getString("settlementDirection"), mgDate(d)) }
                 loading = false
             }
         }
@@ -167,8 +167,8 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     }
     val linkedIds = movements.filter { it.type == "expense" }.mapNotNull { it.expenseId }.toSet()
     val funding = movements.filter { it.type == "funding" }.sumOf { it.amount }
-    val returned = movements.filter { it.type == "return" }.sumOf { it.amount }
-    val reimbursements = movements.filter { it.type == "reimbursement" }.sumOf { it.amount }
+    val returned = movements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val reimbursements = movements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
     val ledgerExpense = movements.filter { it.type == "expense" }.sumOf { it.amount }
     val totalExpenses = ledgerExpense + expenses.filter { it.id !in linkedIds }.sumOf { it.amount }
     // A positive balance is money owed back to the factory; a negative balance is owed to the employee.
@@ -233,7 +233,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                         onClick = {
                             if (!saving && hasSettlement) {
                                 saving = true
-                                val transactionType = if (employeeIsOwed) "reimbursement" else "return"
+                                val transactionType = "return"
                                 val settlementNote = if (employeeIsOwed)
                                     "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة"
                                 val data = hashMapOf<String, Any>(
@@ -351,7 +351,7 @@ internal fun ActivityNotificationsScreen(allowedEmployees: List<String>?, onBack
         onDispose { a.remove(); b.remove() }
     }
     val activity = (expenses.map { Triple(it.date ?: Date(0), "مصروف " + it.employee, it.description + " — " + mgMoney(it.amount) + " جنيه") } +
-        movements.map { Triple(it.date ?: Date(0), mgMovementName(it.type) + " — " + it.employee, it.notes + " " + mgMoney(it.amount) + " جنيه") })
+        movements.map { Triple(it.date ?: Date(0), mgMovementName(it.type, it.settlementDirection) + " — " + it.employee, it.notes + " " + mgMoney(it.amount) + " جنيه") })
         .sortedByDescending { it.first }.take(100)
     Surface(Modifier.fillMaxSize(), color = MgBg) {
         Column(Modifier.fillMaxSize().padding(15.dp)) {
