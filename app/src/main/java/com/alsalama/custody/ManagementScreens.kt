@@ -326,3 +326,64 @@ private fun InfoLine(label: String, value: String) {
         }
     }
 }
+
+
+@Composable
+internal fun AdminToolsScreen(
+    onReports: () -> Unit,
+    onReview: () -> Unit,
+    onNotifications: () -> Unit,
+    onAppInfo: () -> Unit,
+    onBack: () -> Unit
+) {
+    Surface(Modifier.fillMaxSize(), color = MgBg) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+            TextButton(onClick = onBack) { Text("رجوع", color = MgGreen) }
+            Text("إدارة النظام", color = MgDark, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text("التقارير والمراجعة ومتابعة الحركات", color = MgMuted, fontSize = 12.sp)
+            Spacer(Modifier.height(16.dp))
+            AdminToolRow("التقارير المالية", "بحث وتصفية وتصدير PDF وExcel", onReports)
+            AdminToolRow("مراجعة المصروفات غير المصنفة", "عرض القيود التي تحتاج مراجعة", onReview)
+            AdminToolRow("الإشعارات وسجل الحركة", "آخر المصروفات والتمويلات والتسويات", onNotifications)
+            AdminToolRow("معلومات التطبيق", "بيانات الحساب وآلية حفظ السجل", onAppInfo)
+        }
+    }
+}
+
+@Composable
+private fun AdminToolRow(title: String, subtitle: String, action: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = action).padding(15.dp)) {
+            Text(title, color = MgDark, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(subtitle, color = MgMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+internal fun EmployeeDirectoryScreen(onBack: () -> Unit) {
+    val people = listOf(
+        "عمرو سامي" to "مدير التطبيق — جميع العهد والمصروفات وإدارة النظام",
+        "عبدالله" to "مسؤول العمليات — تسجيل المصروفات ومتابعة جميع العهد",
+        "أحمد حمدي" to "موظف — تسجيل ومتابعة مصروفاته الشخصية",
+        "سامي هنداوي" to "الإدارة المالية — تمويل العهد والتسويات والتقارير",
+        "أحمد حسن" to "مستفيد مالي — تُسجل مصروفاته بواسطة عمرو أو عبدالله"
+    )
+    Surface(Modifier.fillMaxSize(), color = MgBg) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+            TextButton(onClick = onBack) { Text("رجوع", color = MgGreen) }
+            Text("دليل المستخدمين والأدوار", color = MgDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("عرض فقط — لم يتم تغيير أكواد الدخول أو الصلاحيات", color = MgMuted, fontSize = 12.sp)
+            Spacer(Modifier.height(14.dp))
+            people.forEach { person ->
+                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(person.first, color = MgDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(person.second, color = MgMuted, fontSize = 12.sp, lineHeight = 19.sp)
+                    }
+                }
+            }
+        }
+    }
+}
