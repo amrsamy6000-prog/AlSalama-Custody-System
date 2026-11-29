@@ -292,14 +292,28 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         return
     }
 
+    if (showNotifications) {
+        val allowed = if (account.displayName == "أحمد حمدي") listOf(account.displayName) else null
+        ActivityNotificationsScreen(allowed) { showNotifications = false }
+        return
+    }
+
     if (openedSection != null) {
         when (openedSection) {
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
                 ManagedExpensesScreen(openedSection.orEmpty(), null, false) { openedSection = null }
             "مراجعة المصروفات غير المصنفة" ->
                 ManagedExpensesScreen(openedSection.orEmpty(), null, true) { openedSection = null }
-            "التقارير والإعدادات" -> FinancialReportsScreen(onBack = { openedSection = null })
-            "إدارة المستخدمين والصلاحيات" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            "التقارير والإعدادات" -> AdminToolsScreen(
+                onReports = { openedSection = "التقارير" },
+                onReview = { openedSection = "مراجعة المصروفات غير المصنفة" },
+                onNotifications = { openedSection = null; showNotifications = true },
+                onAppInfo = { openedSection = "معلومات التطبيق" },
+                onBack = { openedSection = null }
+            )
+            "التقارير" -> FinancialReportsScreen(onBack = { openedSection = "التقارير والإعدادات" })
+            "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات" }
+            "إدارة المستخدمين والصلاحيات" -> EmployeeDirectoryScreen { openedSection = null }
             "الاطلاع على بياناته المالية فقط" ->
                 ManagedExpensesScreen("مصروفاتي", listOf(account.displayName), false) { openedSection = null }
             "تسجيل مصروفاته ومصروفات أحمد حسن", "تسجيل مصروفاته الشخصية" ->
@@ -315,10 +329,6 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     }
 
     if (isFinance) {
-        if (showNotifications) {
-            ActivityNotificationsScreen(null) { showNotifications = false }
-            return
-        }
         if (showReports) {
             FinancialReportsScreen(onBack = { showReports = false })
             return
