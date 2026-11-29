@@ -113,7 +113,7 @@ internal fun FinancialReportsScreen(onBack: () -> Unit) {
             }
             val movementRows = movementDocs.filter {
                 it.getString("status") == "active" &&
-                    !(it.getString("type") == "expense" && it.getString("expenseId") in expenseDocs.map { d -> d.id })
+                    !(it.getString("type") == "expense" && it.getString("expenseId")?.let { id -> id in linkedIds } == true)
             }.mapNotNull { doc ->
                 val type = when (doc.getString("type")) {
                     "funding" -> "تمويل عهدة"
