@@ -130,6 +130,8 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
 
 @Composable
 internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack: () -> Unit) {
+    val employeeAliases = if (employee == "عمرو") listOf("عمرو", "عمرو سامي") else listOf(employee)
+    val canonicalEmployee = if (employee == "عمرو") "عمرو سامي" else employee
     var expenses by remember(employee) { mutableStateOf<List<ManagedExpense>>(emptyList()) }
     var movements by remember(employee) { mutableStateOf<List<ManagedMovement>>(emptyList()) }
     var loading by remember(employee) { mutableStateOf(true) }
@@ -143,7 +145,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
         val a = db.collection("expenses").addSnapshotListener { snap, e ->
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل المصروفات"; loading = false }
             else if (snap != null) {
-                expenses = snap.documents.filter { it.getString("employeeName") == employee && it.getString("status") == "active" }
+                expenses = snap.documents.filter { it.getString("employeeName") in employeeAliases && it.getString("status") == "active" }
                     .map { d -> ManagedExpense(d.id, employee, "", d.getString("description").orEmpty(),
                         (d.get("amount") as? Number)?.toDouble() ?: 0.0, d.getString("category").orEmpty(),
                         d.getBoolean("needsManagerReview") == true, mgDate(d)) }
@@ -153,7 +155,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
         val b = db.collection("custody_transactions").addSnapshotListener { snap, e ->
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل الحركات"; loading = false }
             else if (snap != null) {
-                movements = snap.documents.filter { it.getString("employeeName") == employee && it.getString("status") == "active" }
+                movements = snap.documents.filter { it.getString("employeeName") in employeeAliases && it.getString("status") == "active" }
                     .map { d -> ManagedMovement(d.id, employee, d.getString("type").orEmpty(),
                         (d.get("amount") as? Number)?.toDouble() ?: 0.0, d.getString("notes").orEmpty(),
                         d.getString("expenseId"), mgDate(d)) }
@@ -198,7 +200,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                                 saving = true
                                 val finalSettlement = kotlin.math.abs(value - remaining) <= 0.009
                                 val data = hashMapOf<String, Any>(
-                                    "type" to "return", "employeeName" to employee, "amount" to value,
+                                    "type" to "return", "employeeName" to canonicalEmployee, "amount" to value,
                                     "currency" to "EGP", "createdBy" to createdBy,
                                     "createdAt" to FieldValue.serverTimestamp(), "createdAtLocal" to Date(),
                                     "status" to "active", "notes" to notes.trim(), "settlementFinal" to finalSettlement
