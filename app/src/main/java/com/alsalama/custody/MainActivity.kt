@@ -1028,6 +1028,8 @@ private fun PersonExpensesScreen(
     var loading by remember(person) { mutableStateOf(true) }
     var errorText by remember(person) { mutableStateOf<String?>(null) }
     var historyDates by remember(person) { mutableStateOf<List<Date>>(emptyList()) }
+    var closedAt by remember(person) { mutableStateOf<Date?>(null) }
+    var showClosedPeriods by remember(person) { mutableStateOf(false) }
     val selectedHistoryDate = historyDates.lastOrNull()
     val scrollState = rememberScrollState()
 
@@ -1063,6 +1065,16 @@ private fun PersonExpensesScreen(
                     loading = false
                 }
             }
+        val periodsRegistration: ListenerRegistration = FirebaseFirestore.getInstance()
+            .collection("custody_periods")
+            .addSnapshotListener { snapshot, periodError ->
+                if (periodError == null && snapshot != null) {
+                    val names = if (person == "عمرو") listOf("عمرو سامي", "عمرو") else listOf(person)
+                    closedAt = snapshot.documents.filter { it.getString("employeeName") in names }
+                        .mapNotNull { it.getTimestamp("closedAt")?.toDate() ?: (it.get("closedAtLocal") as? Date) }
+                        .maxByOrNull { it.time }
+                }
+            }
         val movementRegistration: ListenerRegistration = FirebaseFirestore.getInstance()
             .collection("custody_transactions")
             .addSnapshotListener { snapshot, movementError ->
@@ -1086,25 +1098,32 @@ private fun PersonExpensesScreen(
         onDispose {
             registration.remove()
             movementRegistration.remove()
+            periodsRegistration.remove()
             seenPreferences.edit()
                 .putStringSet("seen_ids", (seenExpenseIds + visibleExpenseIds).toSet())
                 .apply()
         }
     }
 
+    if (showClosedPeriods) {
+        ClosedCustodyPeriodsScreen(person) { showClosedPeriods = false }
+        return
+    }
+    val activeExpenses = expenses.filter { closedAt == null || (it.createdAt?.after(closedAt!!) == true) }
+    val activeMovements = custodyMovements.filter { closedAt == null || (it.date?.after(closedAt!!) == true) }
     val today = Calendar.getInstance().time
     val displayedDate = selectedHistoryDate ?: today
-    val displayedExpenses = expenses.filter { item ->
+    val displayedExpenses = activeExpenses.filter { item ->
         item.createdAt?.let { isSameExpenseDay(it, displayedDate) } ?: false
     }
-    val nextHistoryDate = previousAvailableExpenseDay(expenses, displayedDate)
-    val totalFunding = custodyMovements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = custodyMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
-    val totalReimbursements = custodyMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
-    val linkedExpenseIds = custodyMovements.filter { it.type == "expense" }
+    val nextHistoryDate = previousAvailableExpenseDay(activeExpenses, displayedDate)
+    val totalFunding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
+    val totalReturns = activeMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val totalReimbursements = activeMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
+    val linkedExpenseIds = activeMovements.filter { it.type == "expense" }
         .mapNotNull { it.expenseId }.toSet()
-    val ledgerExpenses = custodyMovements.filter { it.type == "expense" }.sumOf { it.amount }
-    val legacyExpenses = expenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
+    val ledgerExpenses = activeMovements.filter { it.type == "expense" }.sumOf { it.amount }
+    val legacyExpenses = activeExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalPersonExpenses = ledgerExpenses + legacyExpenses
     val remainingCustody = totalFunding - totalPersonExpenses - totalReturns + totalReimbursements
 
@@ -1164,6 +1183,9 @@ private fun PersonExpensesScreen(
                         expenses = if (movementsLoaded) formatExpenseAmount(totalPersonExpenses) else "—",
                         remaining = if (movementsLoaded) formatExpenseAmount(remainingCustody) else "—"
                     )
+                    TextButton(onClick = { showClosedPeriods = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("العهد المغلقة والسجل السابق", color = SalamaGreen, fontWeight = FontWeight.Bold)
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
