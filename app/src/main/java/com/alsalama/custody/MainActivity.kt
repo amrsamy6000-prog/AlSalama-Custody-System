@@ -1119,8 +1119,8 @@ private fun PersonExpensesScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(modifier = Modifier.height(7.dp))
-                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp)) {
+                Spacer(modifier = Modifier.height(13.dp))
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)) {
                     Text(
                         if (selectedHistoryDate == null) "مصروفات $person اليوم" else "مصروفات $person",
                         modifier = Modifier.align(Alignment.Center),
@@ -1136,11 +1136,14 @@ private fun PersonExpensesScreen(
                     }
                 }
                 if (selectedHistoryDate != null) {
-                    Spacer(modifier = Modifier.height(7.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar", "EG")).format(displayedDate),
-                        color = Color(0xFF2F765C),
-                        fontSize = 20.sp,
+                        modifier = Modifier
+                            .background(Color(0xFFE5F1E9), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        color = Color(0xFF246849),
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center
                     )
