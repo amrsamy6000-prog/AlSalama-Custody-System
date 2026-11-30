@@ -270,6 +270,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showFinancialActions by remember(account.code) { mutableStateOf(false) }
     var showReports by remember(account.code) { mutableStateOf(false) }
     var showNotifications by remember(account.code) { mutableStateOf(false) }
+    var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
     val isExpenseUser = account.displayName == "عمرو سامي" ||
@@ -281,10 +282,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     ) {
         when {
             showSettlement -> showSettlement = false
-            showReports -> showReports = false
-            showNotifications -> showNotifications = false
-            showFunding -> showFunding = false
-            showFinancialActions -> showFinancialActions = false
+            showReports -> { showReports = false; if (returnToFinancialActions) showFinancialActions = true }
+            showNotifications -> { showNotifications = false; if (returnToFinancialActions) showFinancialActions = true }
+            showFunding -> { showFunding = false; if (returnToFinancialActions) showFinancialActions = true }
+            openedSection != null && returnToFinancialActions -> { openedSection = null; showFinancialActions = true }
+            showFinancialActions -> { showFinancialActions = false; returnToFinancialActions = false }
             openedSection != null -> openedSection = null
             selectedPerson != null -> {
                 selectedPerson = null
@@ -347,12 +349,12 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         }
         if (showFinancialActions) {
             FinancialActionsScreen(
-                onFundCustody = { showFinancialActions = false; showFunding = true },
-                onOpenReports = { showFinancialActions = false; showReports = true },
-                onOpenNotifications = { showFinancialActions = false; showNotifications = true },
-                onOpenReview = { showFinancialActions = false; openedSection = "مراجعة المصروفات غير المصنفة" },
-                onOpenAllExpenses = { showFinancialActions = false; openedSection = "جميع العهد والمصروفات" },
-                onBack = { showFinancialActions = false },
+                onFundCustody = { returnToFinancialActions = true; showFinancialActions = false; showFunding = true },
+                onOpenReports = { returnToFinancialActions = true; showFinancialActions = false; showReports = true },
+                onOpenNotifications = { returnToFinancialActions = true; showFinancialActions = false; showNotifications = true },
+                onOpenReview = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "مراجعة المصروفات غير المصنفة" },
+                onOpenAllExpenses = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "جميع العهد والمصروفات" },
+                onBack = { showFinancialActions = false; returnToFinancialActions = false },
                 onSignOut = onSignOut
             )
             return
