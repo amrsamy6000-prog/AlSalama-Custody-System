@@ -209,9 +209,9 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                     CircularProgressIndicator(color = MgGreen)
                 }
             } else {
-                SummaryLine("إجمالي التمويل", funding)
-                SummaryLine("إجمالي المصروفات", totalExpenses)
-                SummaryLine("الرصيد المتبقي", remaining, true)
+                SummaryLine("إجمالي التمويل", if (settlementCompleted) 0.0 else funding)
+                SummaryLine("إجمالي المصروفات", if (settlementCompleted) 0.0 else totalExpenses)
+                SummaryLine("الرصيد المتبقي", if (settlementCompleted) 0.0 else remaining, true)
                 Spacer(Modifier.height(12.dp))
                 if (hasSettlement) {
                     Text(
