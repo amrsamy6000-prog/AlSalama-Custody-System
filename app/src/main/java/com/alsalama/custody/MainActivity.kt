@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -879,13 +881,17 @@ private fun ExpenseEntryCard(
     isNew: Boolean,
     isHistorical: Boolean = false
 ) {
+    var showFundingSource by remember(item.id) { mutableStateOf(false) }
     val cardBackground = if (isHistorical) Color(0xFFE1E4E7) else Color.White
     val mainTextColor = if (isHistorical) Color(0xFF303943) else SalamaDark
     val amountColor = if (isHistorical) Color(0xFF3E4853) else SalamaGreen
     val secondaryTextColor = if (isHistorical) Color(0xFF525D68) else MutedText
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = {},
+            onDoubleClick = { showFundingSource = true }
+        ),
         shape = RoundedCornerShape(17.dp),
         colors = CardDefaults.cardColors(containerColor = cardBackground),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
@@ -930,35 +936,33 @@ private fun ExpenseEntryCard(
                 fontWeight = FontWeight.ExtraBold
             )
 
-            item.createdAt?.let { date ->
-                Spacer(modifier = Modifier.height(9.dp))
-                val calendar = Calendar.getInstance().apply { time = date }
-                val period = if (calendar.get(Calendar.HOUR_OF_DAY) < 12) "صباحًا" else "مساءً"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        SimpleDateFormat("hh:mm", Locale.US).format(date) + " " + period,
-                        color = secondaryTextColor,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    if (item.pendingSync) {
-                        Spacer(modifier = Modifier.size(9.dp))
-                        Text(
-                            "بانتظار المزامنة",
-                            modifier = Modifier
-                                .background(Color(0xFFDCE5F0), RoundedCornerShape(7.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            color = Color(0xFF294C75),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+            if (item.pendingSync) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "بانتظار المزامنة",
+                    modifier = Modifier
+                        .background(Color(0xFFDCE5F0), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = Color(0xFF294C75),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
+    }
+
+    if (showFundingSource) {
+        AlertDialog(
+            onDismissRequest = { showFundingSource = false },
+            title = { Text("مصدر التمويل", color = SalamaDark, fontWeight = FontWeight.Bold) },
+            text = { Text("مصدر التمويل: —", color = MutedText, fontSize = 17.sp) },
+            confirmButton = {
+                TextButton(onClick = { showFundingSource = false }) {
+                    Text("إغلاق", color = SalamaGreen)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
@@ -1106,11 +1110,12 @@ private fun PersonExpensesScreen(
                     textAlign = TextAlign.Center
                 )
                 if (selectedHistoryDate != null) {
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
-                        "يوم " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(displayedDate),
-                        color = MutedText,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        SimpleDateFormat("dd/MM/yyyy", Locale.US).format(displayedDate),
+                        color = Color(0xFF39745F),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
                 }
