@@ -302,22 +302,22 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     if (showNotifications) {
         val allowed = if (account.displayName == "أحمد حمدي") listOf(account.displayName) else null
-        ActivityNotificationsScreen(allowed) { showNotifications = false }
+        ActivityNotificationsScreen(allowed) { showNotifications = false; if (returnToFinancialActions) showFinancialActions = true }
         return
     }
 
     if (openedSection != null) {
         when (openedSection) {
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, false) { openedSection = null }
+                ManagedExpensesScreen(openedSection.orEmpty(), null, false) { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
             "مراجعة المصروفات غير المصنفة" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, true) { openedSection = null }
+                ManagedExpensesScreen(openedSection.orEmpty(), null, true) { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
             "التقارير والإعدادات" -> AdminToolsScreen(
                 onReports = { openedSection = "التقارير" },
                 onReview = { openedSection = "مراجعة المصروفات غير المصنفة" },
                 onNotifications = { openedSection = null; showNotifications = true },
                 onAppInfo = { openedSection = "معلومات التطبيق" },
-                onBack = { openedSection = null }
+                onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
             )
             "التقارير" -> FinancialReportsScreen(onBack = { openedSection = "التقارير والإعدادات" })
             "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات" }
@@ -344,7 +344,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     if (isFinance) {
         if (showReports) {
-            FinancialReportsScreen(onBack = { showReports = false })
+            FinancialReportsScreen(onBack = { showReports = false; if (returnToFinancialActions) showFinancialActions = true })
             return
         }
         if (showFinancialActions) {
@@ -362,7 +362,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         if (showFunding) {
             FundingEntryScreen(
                 createdBy = account.displayName,
-                onBack = { showFunding = false }
+                onBack = { showFunding = false; if (returnToFinancialActions) showFinancialActions = true }
             )
             return
         }
