@@ -1054,6 +1054,9 @@ private fun PersonExpensesScreen(
     BackHandler(enabled = historyDates.isNotEmpty()) {
         historyDates = historyDates.dropLast(1)
     }
+    BackHandler(enabled = showClosedPeriods) {
+        showClosedPeriods = false
+    }
 
     DisposableEffect(person) {
         val names = if (person == "عمرو") listOf("عمرو سامي", "عمرو") else listOf(person)
