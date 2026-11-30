@@ -525,6 +525,15 @@ internal fun ClosedCustodyPeriodsScreen(employee: String, onBack: () -> Unit) {
     var detailLines by remember(employee) { mutableStateOf<List<String>>(emptyList()) }
     var detailLoading by remember(employee) { mutableStateOf(false) }
 
+    androidx.activity.compose.BackHandler {
+        if (selected != null) {
+            selected = null
+            detailLines = emptyList()
+        } else {
+            onBack()
+        }
+    }
+
     DisposableEffect(employee) {
         val registration = FirebaseFirestore.getInstance().collection("custody_periods")
             .addSnapshotListener { snapshot, error ->
