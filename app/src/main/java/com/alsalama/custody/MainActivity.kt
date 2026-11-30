@@ -848,7 +848,8 @@ private data class PersonCustodyMovement(
     val type: String,
     val amount: Double,
     val expenseId: String?,
-    val settlementDirection: String? = null
+    val settlementDirection: String? = null,
+    val date: Date? = null
 )
 
 private fun formatExpenseAmount(amount: Double): String =
@@ -1089,7 +1090,9 @@ private fun PersonExpensesScreen(
                                 type = doc.getString("type").orEmpty(),
                                 amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
                                 expenseId = doc.getString("expenseId"),
-                                settlementDirection = doc.getString("settlementDirection")
+                                settlementDirection = doc.getString("settlementDirection"),
+                                date = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate()
+                                    ?: (doc.get("createdAtLocal") as? Date)
                             )
                         }
                     movementsLoaded = true
