@@ -82,6 +82,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -849,7 +850,7 @@ private data class PersonCustodyMovement(
 )
 
 private fun formatExpenseAmount(amount: Double): String =
-    BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
+    java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(Locale.US)).format(amount)
 
 private fun formatArabicDateTime(date: Date): String {
     val dateText = SimpleDateFormat("yyyy/MM/dd - hh:mm", Locale.US).format(date)
@@ -902,7 +903,7 @@ private fun ExpenseEntryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -912,9 +913,9 @@ private fun ExpenseEntryCard(
                     item.description,
                     modifier = Modifier.weight(1f),
                     color = mainTextColor,
-                    fontSize = 25.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 33.sp
+                    lineHeight = 27.sp
                 )
                 if (isHistorical || isNew) {
                     Spacer(modifier = Modifier.size(8.dp))
@@ -925,19 +926,19 @@ private fun ExpenseEntryCard(
                                 if (isHistorical) Color(0xFFCDD2D8) else Color(0xFFDDEBE1),
                                 RoundedCornerShape(8.dp)
                             )
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
                         color = if (isHistorical) Color(0xFF35404B) else Color(0xFF35634A),
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(9.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 formatExpenseAmount(item.amount) + " جنيه",
                 color = amountColor,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
@@ -1118,13 +1119,21 @@ private fun PersonExpensesScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    if (selectedHistoryDate == null) "مصروفات $person اليوم" else "مصروفات $person",
-                    color = SalamaDark,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp)) {
+                    Text(
+                        if (selectedHistoryDate == null) "مصروفات $person اليوم" else "مصروفات $person",
+                        modifier = Modifier.align(Alignment.Center),
+                        color = SalamaDark,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    if (selectedHistoryDate == null) {
+                        TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterStart)) {
+                            Text("تغيير الحساب", color = SalamaGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
                 if (selectedHistoryDate != null) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Text(
@@ -1143,9 +1152,7 @@ private fun PersonExpensesScreen(
                     .padding(bottom = 28.dp)
             ) {
                 if (selectedHistoryDate == null) {
-                    TopBar(onSignOut)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     PersonFinancialSummaryCard(
                         funding = if (movementsLoaded) formatExpenseAmount(totalFunding) else "—",
                         expenses = if (movementsLoaded) formatExpenseAmount(totalPersonExpenses) else "—",
@@ -1356,7 +1363,7 @@ private fun CompactFinancialValue(
     Column(
         modifier = modifier
             .background(background, RoundedCornerShape(14.dp))
-            .padding(horizontal = 7.dp, vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -1370,11 +1377,13 @@ private fun CompactFinancialValue(
         Spacer(modifier = Modifier.height(7.dp))
         Text(
             value,
-            color = valueColor,
-            fontSize = 28.sp,
+            color = if (value.trim().startsWith("-")) Color(0xFFB83232) else valueColor,
+            fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Ltr)
         )
     }
 }
