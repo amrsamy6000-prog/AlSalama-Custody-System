@@ -190,7 +190,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     val totalExpenses = ledgerExpense + activeExpenses.filter { it.id !in linkedIds }.sumOf { it.amount }
     val remaining = funding - totalExpenses - returned + reimbursements
     val settlementAmount = kotlin.math.abs(remaining)
-    val hasActiveCustody = funding > 0.009 && (totalExpenses > 0.009 || activeMovements.any { it.type == "funding" })
+    val hasActiveCustody = funding > 0.009 || totalExpenses > 0.009 || returned > 0.009 || reimbursements > 0.009
     val hasSettlement = hasActiveCustody && !settlementCompleted
     val employeeIsOwed = remaining < -0.009
     val settlementColor = if (employeeIsOwed) Color(0xFFB42318) else Color(0xFF16804A)
