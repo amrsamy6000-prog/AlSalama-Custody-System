@@ -244,8 +244,6 @@ internal fun FinancialActionsScreen(
             Spacer(Modifier.height(22.dp))
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
             FinanceAction("▤", "التقارير المالية", "التقارير اليومية والشهرية والسنوية", onOpenReports)
-            FinanceAction("🔔", "الإشعارات وسجل الحركة", "آخر التمويلات والمصروفات والتسويات", onOpenNotifications)
-            FinanceAction("◷", "مراجعة المصروفات", "المصروفات التي تحتاج مراجعة إدارية", onOpenReview)
             FinanceAction("▤", "كل المصروفات", "عرض وبحث في جميع المصروفات المسجلة", onOpenAllExpenses)
         }
     }
