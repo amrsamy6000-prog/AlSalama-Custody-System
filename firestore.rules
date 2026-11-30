@@ -29,7 +29,12 @@ service cloud.firestore {
         && request.resource.data.employeeName is string
         && request.resource.data.employeeCode is string
         && request.resource.data.status == 'active';
-      allow update, delete: if false;
+      // Settlement may only change the status; financial fields remain immutable.
+      allow update: if isVerifiedEmployee()
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'settled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
     }
 
     match /custody_transactions/{transactionId} {
@@ -50,6 +55,30 @@ service cloud.firestore {
         && request.resource.data.amount > 0
         && request.resource.data.currency == 'EGP'
         && request.resource.data.status == 'active';
+      // Settlement may only change the status; amounts and ownership cannot change.
+      allow update: if isVerifiedEmployee()
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'settled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
+    }
+
+    match /custody_settlements/{settlementId} {
+      allow read: if isVerifiedEmployee();
+      allow create: if isVerifiedEmployee()
+        && request.resource.data.keys().hasAll([
+          'personName', 'fundedAmount', 'spentAmount', 'remainingAmount',
+          'fundingCount', 'expenseCount', 'settledBy', 'settledAt',
+          'settledAtLocal', 'status'
+        ])
+        && request.resource.data.personName is string
+        && request.resource.data.fundedAmount is number
+        && request.resource.data.spentAmount is number
+        && request.resource.data.remainingAmount is number
+        && request.resource.data.fundingCount is int
+        && request.resource.data.expenseCount is int
+        && request.resource.data.settledBy is string
+        && request.resource.data.status == 'closed';
       allow update, delete: if false;
     }
 
