@@ -45,6 +45,9 @@ private fun mgDate(d: DocumentSnapshot): Date? =
     (d.getTimestamp("createdAt") ?: d.getTimestamp("createdAtLocal"))?.toDate()
         ?: (d.get("createdAtLocal") as? Date)
 private fun mgMoney(v: Double) = BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
+private data class ClosedCustodyPeriod(val id: String, val employee: String, val startAt: Date?, val closedAt: Date?, val funding: Double, val expenses: Double, val remaining: Double)
+private fun periodDate(d: DocumentSnapshot, field: String): Date? =
+    (d.getTimestamp(field)?.toDate() ?: (d.get(field) as? Date))
 private fun mgDateLabel(d: Date?) = d?.let { SimpleDateFormat("yyyy/MM/dd - hh:mm a", Locale.US).format(it) } ?: "—"
 private fun mgMovementName(t: String, direction: String? = null) = when {
     t == "return" && direction == "factory_pays_employee" -> "صرف مستحقات موظف"
@@ -136,6 +139,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     val canonicalEmployee = if (employee == "عمرو") "عمرو سامي" else employee
     var expenses by remember(employee) { mutableStateOf<List<ManagedExpense>>(emptyList()) }
     var movements by remember(employee) { mutableStateOf<List<ManagedMovement>>(emptyList()) }
+    var closedPeriods by remember(employee) { mutableStateOf<List<ClosedCustodyPeriod>>(emptyList()) }
     var loading by remember(employee) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var settlementCompleted by remember(employee) { mutableStateOf(false) }
@@ -153,6 +157,16 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                 loading = false
             }
         }
+        val c = db.collection("custody_periods").addSnapshotListener { snap, e ->
+            if (e != null) { error = e.localizedMessage ?: "تعذر تحميل العهد المغلقة" }
+            else if (snap != null) {
+                closedPeriods = snap.documents.filter { it.getString("employeeName") in employeeAliases }
+                    .map { d -> ClosedCustodyPeriod(d.id, employee, periodDate(d, "startAt"), periodDate(d, "closedAtLocal") ?: periodDate(d, "closedAt"),
+                        (d.get("funding") as? Number)?.toDouble() ?: 0.0, (d.get("expenses") as? Number)?.toDouble() ?: 0.0,
+                        (d.get("remaining") as? Number)?.toDouble() ?: 0.0) }
+                    .sortedByDescending { it.startAt ?: Date(0) }
+            }
+        }
         val b = db.collection("custody_transactions").addSnapshotListener { snap, e ->
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل الحركات"; loading = false }
             else if (snap != null) {
@@ -163,17 +177,21 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                 loading = false
             }
         }
-        onDispose { a.remove(); b.remove() }
+        onDispose { a.remove(); b.remove(); c.remove() }
     }
-    val linkedIds = movements.filter { it.type == "expense" }.mapNotNull { it.expenseId }.toSet()
-    val funding = movements.filter { it.type == "funding" }.sumOf { it.amount }
-    val returned = movements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
-    val reimbursements = movements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
-    val ledgerExpense = movements.filter { it.type == "expense" }.sumOf { it.amount }
-    val totalExpenses = ledgerExpense + expenses.filter { it.id !in linkedIds }.sumOf { it.amount }
+    val lastClosedAt = closedPeriods.maxOfOrNull { it.closedAt?.time ?: 0L } ?: 0L
+    val activeMovements = movements.filter { (it.date?.time ?: 0L) > lastClosedAt }
+    val activeExpenses = expenses.filter { (it.date?.time ?: 0L) > lastClosedAt }
+    val linkedIds = activeMovements.filter { it.type == "expense" }.mapNotNull { it.expenseId }.toSet()
+    val funding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
+    val returned = activeMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val reimbursements = activeMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
+    val ledgerExpense = activeMovements.filter { it.type == "expense" }.sumOf { it.amount }
+    val totalExpenses = ledgerExpense + activeExpenses.filter { it.id !in linkedIds }.sumOf { it.amount }
     val remaining = funding - totalExpenses - returned + reimbursements
     val settlementAmount = kotlin.math.abs(remaining)
-    val hasSettlement = settlementAmount > 0.009 && !settlementCompleted
+    val hasActiveCustody = funding > 0.009 && (totalExpenses > 0.009 || activeMovements.any { it.type == "funding" })
+    val hasSettlement = hasActiveCustody && !settlementCompleted
     val employeeIsOwed = remaining < -0.009
     val settlementColor = if (employeeIsOwed) Color(0xFFB42318) else Color(0xFF16804A)
 
@@ -195,9 +213,10 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                 Spacer(Modifier.height(12.dp))
                 if (hasSettlement) {
                     Text(
-                        if (employeeIsOwed) "$employee ليه عندك ${mgMoney(settlementAmount)} جنيه"
+                        if (settlementAmount <= 0.009) "العهدة متوازنة وجاهزة للإغلاق"
+                        else if (employeeIsOwed) "$employee ليه عندك ${mgMoney(settlementAmount)} جنيه"
                         else "كده ليك ${mgMoney(settlementAmount)} جنيه عند $employee",
-                        color = settlementColor,
+                        color = if (settlementAmount <= 0.009) MgGreen else settlementColor,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -206,25 +225,42 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                         onClick = {
                             if (!saving && hasSettlement) {
                                 saving = true
-                                val data = hashMapOf<String, Any>(
-                                    "type" to "return",
+                                val db = FirebaseFirestore.getInstance()
+                                val closedAt = Date()
+                                val startAt = activeMovements.filter { it.type == "funding" }.mapNotNull { it.date }.minByOrNull { it.time } ?: closedAt
+                                val periodId = UUID.randomUUID().toString()
+                                val batch = db.batch()
+                                if (settlementAmount > 0.009) {
+                                    val returnData = hashMapOf<String, Any>(
+                                        "type" to "return", "employeeName" to canonicalEmployee,
+                                        "amount" to settlementAmount, "currency" to "EGP", "createdBy" to createdBy,
+                                        "createdAt" to FieldValue.serverTimestamp(), "createdAtLocal" to closedAt,
+                                        "status" to "active", "notes" to if (employeeIsOwed) "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة",
+                                        "settlementFinal" to true,
+                                        "settlementDirection" to if (employeeIsOwed) "factory_pays_employee" else "employee_pays_factory",
+                                        "periodId" to periodId
+                                    )
+                                    batch.set(db.collection("custody_transactions").document(UUID.randomUUID().toString()), returnData)
+                                }
+                                val periodData = hashMapOf<String, Any>(
                                     "employeeName" to canonicalEmployee,
-                                    "amount" to settlementAmount,
-                                    "currency" to "EGP",
+                                    "title" to "عهدة " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(startAt),
+                                    "startAt" to startAt,
+                                    "closedAt" to FieldValue.serverTimestamp(),
+                                    "closedAtLocal" to closedAt,
+                                    "funding" to funding,
+                                    "expenses" to totalExpenses,
+                                    "remaining" to remaining,
+                                    "settlementAmount" to settlementAmount,
                                     "createdBy" to createdBy,
-                                    "createdAt" to FieldValue.serverTimestamp(),
-                                    "createdAtLocal" to Date(),
-                                    "status" to "active",
-                                    "notes" to if (employeeIsOwed) "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة",
-                                    "settlementFinal" to true,
-                                    "settlementDirection" to if (employeeIsOwed) "factory_pays_employee" else "employee_pays_factory"
+                                    "createdAt" to FieldValue.serverTimestamp()
                                 )
-                                FirebaseFirestore.getInstance().collection("custody_transactions")
-                                    .document(UUID.randomUUID().toString()).set(data)
+                                batch.set(db.collection("custody_periods").document(periodId), periodData)
+                                batch.commit()
                                     .addOnSuccessListener {
                                         saving = false
                                         settlementCompleted = true
-                                        message = "تمت التصفية بنجاح"
+                                        message = "تم إغلاق العهدة وحفظها في سجل العهد المغلقة"
                                     }.addOnFailureListener { ex ->
                                         saving = false
                                         message = "تعذر تسجيل التصفية: " + (ex.localizedMessage ?: "راجع الاتصال")
@@ -236,7 +272,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MgGreen)
                     ) {
-                        Text(if (saving) "جارٍ الحفظ..." else "تأكيد التصفية", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(if (saving) "جارٍ الحفظ..." else "تأكيد إغلاق العهدة", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Text(
