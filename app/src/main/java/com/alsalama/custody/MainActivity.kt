@@ -329,14 +329,14 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
                 }
             "التقارير والإعدادات" -> AdminToolsScreen(
-                onReports = { openedSection = "التقارير" },
+                onReports = { returnToAdminTools = true; openedSection = "التقارير" },
                 onReview = { returnToAdminTools = true; openedSection = "مراجعة المصروفات غير المصنفة" },
                 onNotifications = { returnToAdminTools = true; openedSection = null; showNotifications = true },
-                onAppInfo = { openedSection = "معلومات التطبيق" },
+                onAppInfo = { returnToAdminTools = true; openedSection = "معلومات التطبيق" },
                 onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
             )
-            "التقارير" -> FinancialReportsScreen(onBack = { openedSection = "التقارير والإعدادات" })
-            "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات" }
+            "التقارير" -> FinancialReportsScreen(onBack = { openedSection = "التقارير والإعدادات"; returnToAdminTools = false })
+            "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
             "إدارة المستخدمين والصلاحيات" -> EmployeeDirectoryScreen { openedSection = null }
             "الاطلاع على بياناته المالية فقط" ->
                 PersonExpensesScreen(
