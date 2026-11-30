@@ -53,6 +53,23 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /custody_periods/{periodId} {
+      allow read: if isVerifiedEmployee();
+      allow create: if isVerifiedEmployee()
+        && request.resource.data.keys().hasAll([
+          'employeeName', 'title', 'startAt', 'closedAt', 'closedAtLocal',
+          'funding', 'expenses', 'remaining', 'settlementAmount', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.employeeName is string
+        && request.resource.data.title is string
+        && request.resource.data.funding is number
+        && request.resource.data.expenses is number
+        && request.resource.data.remaining is number
+        && request.resource.data.settlementAmount is number
+        && request.resource.data.createdBy is string;
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
