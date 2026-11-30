@@ -50,13 +50,14 @@ private val FinanceDark = Color(0xFF153F35)
 private val FinanceMuted = Color(0xFF718079)
 private val FinancePeople = listOf("عمرو", "عبدالله", "أحمد حسن", "أحمد حمدي")
 
-private data class FinanceExpense(val id: String, val employeeName: String, val amount: Double)
+private data class FinanceExpense(val id: String, val employeeName: String, val amount: Double, val date: Date?)
 private data class CustodyMovement(
     val employeeName: String,
     val type: String,
     val amount: Double,
     val expenseId: String?,
-    val settlementDirection: String? = null
+    val settlementDirection: String? = null,
+    val date: Date? = null
 )
 
 private fun financeEmployeeAliases(name: String): List<String> = when (name) {
@@ -75,6 +76,7 @@ internal fun FinanceDashboardScreen(
 ) {
     var expenses by remember { mutableStateOf<List<FinanceExpense>>(emptyList()) }
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
+    var closedAtByEmployee by remember { mutableStateOf<Map<String, Date>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -90,7 +92,8 @@ internal fun FinanceDashboardScreen(
                         FinanceExpense(
                             it.id,
                             it.getString("employeeName").orEmpty(),
-                            it.getDouble("amount") ?: 0.0
+                            it.getDouble("amount") ?: 0.0,
+                            it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
                         )
                     }
                     loading = false
@@ -109,27 +112,40 @@ internal fun FinanceDashboardScreen(
                             it.getString("type").orEmpty(),
                             it.getDouble("amount") ?: 0.0,
                             it.getString("expenseId"),
-                            it.getString("settlementDirection")
+                            it.getString("settlementDirection"),
+                            it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
                         )
                     }
                     loading = false
                     error = null
                 }
             }
-        onDispose { expenseListener.remove(); movementListener.remove() }
+        val periodListener = db.collection("custody_periods").addSnapshotListener { snapshot, periodError ->
+            if (periodError == null && snapshot != null) {
+                closedAtByEmployee = snapshot.documents.groupBy { it.getString("employeeName").orEmpty() }
+                    .mapValues { (_, docs) ->
+                        docs.mapNotNull { d -> d.getTimestamp("closedAt")?.toDate() ?: (d.get("closedAtLocal") as? Date) }
+                            .maxByOrNull { it.time } ?: Date(0)
+                    }
+            }
+        }
+        onDispose { expenseListener.remove(); movementListener.remove(); periodListener.remove() }
     }
 
-    val totalFunding = movements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = movements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
-    val totalReimbursements = movements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
-    // New expenses are counted from the unified ledger. Older expenses remain visible
-    // through the expenses collection until they have a matching ledger movement.
-    val linkedExpenseIds = movements.asSequence()
+    fun isInActivePeriod(employee: String, date: Date?): Boolean =
+        date != null && date.time > (closedAtByEmployee[employee]?.time ?: 0L)
+    val activeMovements = movements.filter { isInActivePeriod(it.employeeName, it.date) }
+    val activeExpenses = expenses.filter { isInActivePeriod(it.employeeName, it.date) }
+    val totalFunding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
+    val totalReturns = activeMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val totalReimbursements = activeMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
+    // Closed periods are excluded; only expenses and movements after the last closure count as active.
+    val linkedExpenseIds = activeMovements.asSequence()
         .filter { it.type == "expense" }
         .mapNotNull { it.expenseId }
         .toSet()
-    val ledgerExpenses = movements.filter { it.type == "expense" }.sumOf { it.amount }
-    val legacyExpenses = expenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
+    val ledgerExpenses = activeMovements.filter { it.type == "expense" }.sumOf { it.amount }
+    val legacyExpenses = activeExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalExpenses = ledgerExpenses + legacyExpenses
     val remaining = totalFunding - totalExpenses - totalReturns + totalReimbursements
 
