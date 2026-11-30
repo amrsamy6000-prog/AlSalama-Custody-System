@@ -458,3 +458,114 @@ internal fun EmployeeDirectoryScreen(onBack: () -> Unit) {
         }
     }
 }
+
+
+@Composable
+internal fun ClosedCustodyPeriodsScreen(employee: String, onBack: () -> Unit) {
+    val aliases = if (employee == "عمرو") listOf("عمرو", "عمرو سامي") else listOf(employee)
+    var periods by remember(employee) { mutableStateOf<List<ClosedCustodyPeriod>>(emptyList()) }
+    var loading by remember(employee) { mutableStateOf(true) }
+    var selected by remember(employee) { mutableStateOf<ClosedCustodyPeriod?>(null) }
+    var detailLines by remember(employee) { mutableStateOf<List<String>>(emptyList()) }
+    var detailLoading by remember(employee) { mutableStateOf(false) }
+
+    DisposableEffect(employee) {
+        val registration = FirebaseFirestore.getInstance().collection("custody_periods")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    periods = snapshot.documents.filter { it.getString("employeeName") in aliases }
+                        .map { d -> ClosedCustodyPeriod(
+                            d.id, employee, periodDate(d, "startAt"),
+                            periodDate(d, "closedAtLocal") ?: periodDate(d, "closedAt"),
+                            (d.get("funding") as? Number)?.toDouble() ?: 0.0,
+                            (d.get("expenses") as? Number)?.toDouble() ?: 0.0,
+                            (d.get("remaining") as? Number)?.toDouble() ?: 0.0
+                        ) }.sortedByDescending { it.startAt ?: Date(0) }
+                }
+                loading = false
+            }
+        onDispose { registration.remove() }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MgBg) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            TextButton(onClick = { if (selected != null) { selected = null; detailLines = emptyList() } else onBack() }) {
+                Text("رجوع", color = MgGreen, fontWeight = FontWeight.Bold)
+            }
+            Text(if (selected == null) "العهد المغلقة — $employee" else
+                "تفاصيل عهدة " + (selected?.startAt?.let { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(it) } ?: "سابقة"),
+                color = MgDark, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(12.dp))
+            if (selected == null) {
+                when {
+                    loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MgGreen) }
+                    periods.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("لا توجد عهد مغلقة حتى الآن", color = MgMuted)
+                    }
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        items(periods, key = { it.id }) { period ->
+                            Card(Modifier.fillMaxWidth().clickable {
+                                selected = period
+                                detailLoading = true
+                                detailLines = emptyList()
+                                val start = period.startAt ?: Date(0)
+                                val end = period.closedAt ?: Date()
+                                val db = FirebaseFirestore.getInstance()
+                                db.collection("expenses").get().addOnSuccessListener { expenseSnap ->
+                                    val expenseLines = expenseSnap.documents.filter { d ->
+                                        d.getString("employeeName") in aliases &&
+                                            mgDate(d)?.let { !it.before(start) && !it.after(end) } == true
+                                    }.map { d ->
+                                        "مصروف: " + d.getString("description").orEmpty() + " — " +
+                                            mgMoney((d.get("amount") as? Number)?.toDouble() ?: 0.0) + " جنيه"
+                                    }
+                                    db.collection("custody_transactions").get().addOnSuccessListener { movementSnap ->
+                                        val movementLines = movementSnap.documents.filter { d ->
+                                            d.getString("employeeName") in aliases &&
+                                                d.getString("type") != "expense" &&
+                                                mgDate(d)?.let { !it.before(start) && !it.after(end) } == true
+                                        }.map { d ->
+                                            mgMovementName(d.getString("type").orEmpty(), d.getString("settlementDirection")) +
+                                                ": " + mgMoney((d.get("amount") as? Number)?.toDouble() ?: 0.0) + " جنيه"
+                                        }
+                                        detailLines = movementLines + expenseLines
+                                        detailLoading = false
+                                    }.addOnFailureListener { detailLoading = false }
+                                }.addOnFailureListener { detailLoading = false }
+                            }, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Text("عهدة " + (period.startAt?.let { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(it) } ?: "بدون تاريخ"),
+                                        color = MgDark, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                                    Text("تاريخ التصفية: " + (period.closedAt?.let { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(it) } ?: "—"),
+                                        color = MgMuted, fontSize = 12.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("التمويل: " + mgMoney(period.funding) + " جنيه   •   المصروفات: " + mgMoney(period.expenses) + " جنيه",
+                                        color = MgGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("الرصيد عند التصفية: " + mgMoney(period.remaining) + " جنيه",
+                                        color = MgMuted, fontSize = 12.sp)
+                                    Text("اضغط لعرض التفاصيل", color = MgGreen, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                val period = selected!!
+                Text("تمويل: " + mgMoney(period.funding) + " جنيه", color = MgGreen, fontWeight = FontWeight.Bold)
+                Text("مصروفات: " + mgMoney(period.expenses) + " جنيه", color = MgGreen, fontWeight = FontWeight.Bold)
+                Text("تاريخ الإغلاق: " + (period.closedAt?.let { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(it) } ?: "—"),
+                    color = MgMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                if (detailLoading) CircularProgressIndicator(color = MgGreen)
+                else if (detailLines.isEmpty()) Text("لا توجد تفاصيل مسجلة لهذه العهدة", color = MgMuted)
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(detailLines) { line ->
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Text(line, Modifier.fillMaxWidth().padding(12.dp), color = MgDark, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
