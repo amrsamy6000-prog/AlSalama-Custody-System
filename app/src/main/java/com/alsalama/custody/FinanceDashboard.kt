@@ -132,8 +132,11 @@ internal fun FinanceDashboardScreen(
         onDispose { expenseListener.remove(); movementListener.remove(); periodListener.remove() }
     }
 
-    fun isInActivePeriod(employee: String, date: Date?): Boolean =
-        date != null && date.time > (closedAtByEmployee[employee]?.time ?: 0L)
+    fun isInActivePeriod(employee: String, date: Date?): Boolean {
+        val cutoff = financeEmployeeAliases(employee).mapNotNull { closedAtByEmployee[it] }
+            .maxByOrNull { it.time }?.time ?: 0L
+        return if (date == null) cutoff == 0L else date.time > cutoff
+    }
     val activeMovements = movements.filter { isInActivePeriod(it.employeeName, it.date) }
     val activeExpenses = expenses.filter { isInActivePeriod(it.employeeName, it.date) }
     val totalFunding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
