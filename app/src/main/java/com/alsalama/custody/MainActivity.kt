@@ -271,6 +271,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showReports by remember(account.code) { mutableStateOf(false) }
     var showNotifications by remember(account.code) { mutableStateOf(false) }
     var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
+    var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
     val isExpenseUser = account.displayName == "عمرو سامي" ||
@@ -283,8 +284,13 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         when {
             showSettlement -> showSettlement = false
             showReports -> { showReports = false; if (returnToFinancialActions) showFinancialActions = true }
-            showNotifications -> { showNotifications = false; if (returnToFinancialActions) showFinancialActions = true }
+            showNotifications -> {
+                showNotifications = false
+                if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+                else if (returnToFinancialActions) showFinancialActions = true
+            }
             showFunding -> { showFunding = false; if (returnToFinancialActions) showFinancialActions = true }
+            openedSection != null && returnToAdminTools -> { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
             openedSection != null && returnToFinancialActions -> { openedSection = null; showFinancialActions = true }
             showFinancialActions -> { showFinancialActions = false; returnToFinancialActions = false }
             openedSection != null -> openedSection = null
@@ -302,20 +308,30 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     if (showNotifications) {
         val allowed = if (account.displayName == "أحمد حمدي") listOf(account.displayName) else null
-        ActivityNotificationsScreen(allowed) { showNotifications = false; if (returnToFinancialActions) showFinancialActions = true }
+        ActivityNotificationsScreen(allowed) {
+            showNotifications = false
+            if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+            else if (returnToFinancialActions) showFinancialActions = true
+        }
         return
     }
 
     if (openedSection != null) {
         when (openedSection) {
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, false) { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                ManagedExpensesScreen(openedSection.orEmpty(), null, false) {
+                    if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+                    else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                }
             "مراجعة المصروفات غير المصنفة" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, true) { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                ManagedExpensesScreen(openedSection.orEmpty(), null, true) {
+                    if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+                    else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                }
             "التقارير والإعدادات" -> AdminToolsScreen(
                 onReports = { openedSection = "التقارير" },
-                onReview = { openedSection = "مراجعة المصروفات غير المصنفة" },
-                onNotifications = { openedSection = null; showNotifications = true },
+                onReview = { returnToAdminTools = true; openedSection = "مراجعة المصروفات غير المصنفة" },
+                onNotifications = { returnToAdminTools = true; openedSection = null; showNotifications = true },
                 onAppInfo = { openedSection = "معلومات التطبيق" },
                 onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
             )
@@ -473,7 +489,7 @@ private fun TopBar(onSignOut: () -> Unit) {
     }
 }
 
-private fun playSalamaSuccessSound() {
+internal fun playSalamaSuccessSound() {
     // Original in-app success chime: three soft, bright notes.
     // It is synthesized locally and does not use the phone's notification sounds.
     val sampleRate = 44_100
