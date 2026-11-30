@@ -24,6 +24,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -885,13 +888,15 @@ private fun ExpenseEntryCard(
     val cardBackground = if (isHistorical) Color(0xFFE1E4E7) else Color.White
     val mainTextColor = if (isHistorical) Color(0xFF303943) else SalamaDark
     val amountColor = if (isHistorical) Color(0xFF3E4853) else SalamaGreen
-    val secondaryTextColor = if (isHistorical) Color(0xFF525D68) else MutedText
 
     Card(
-        modifier = Modifier.fillMaxWidth().combinedClickable(
-            onClick = {},
-            onDoubleClick = { showFundingSource = true }
-        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(item.id) {
+                detectTapGestures(
+                    onDoubleTap = { showFundingSource = true }
+                )
+            },
         shape = RoundedCornerShape(17.dp),
         colors = CardDefaults.cardColors(containerColor = cardBackground),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
@@ -937,7 +942,7 @@ private fun ExpenseEntryCard(
             )
 
             if (item.pendingSync) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(9.dp))
                 Text(
                     "بانتظار المزامنة",
                     modifier = Modifier
@@ -954,11 +959,22 @@ private fun ExpenseEntryCard(
     if (showFundingSource) {
         AlertDialog(
             onDismissRequest = { showFundingSource = false },
-            title = { Text("مصدر التمويل", color = SalamaDark, fontWeight = FontWeight.Bold) },
-            text = { Text("مصدر التمويل: —", color = MutedText, fontSize = 17.sp) },
+            title = {
+                Text(
+                    "مصدر التمويل:",
+                    color = SalamaDark,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "سيتم ربط المصروف بالشخص الذي موّل العهدة لاحقًا.",
+                    color = MutedText
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { showFundingSource = false }) {
-                    Text("إغلاق", color = SalamaGreen)
+                    Text("تمام", color = SalamaGreen)
                 }
             },
             containerColor = Color.White
