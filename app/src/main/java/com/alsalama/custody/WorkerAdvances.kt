@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,7 +37,7 @@ private data class AdvRow(val id:String,val worker:String,val amount:Double)
 internal fun WorkerAdvanceEntryScreen(custodyHolder:String,createdBy:String,onBack:()->Unit,onSaved:()->Unit){
  var worker by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var notes by remember{mutableStateOf("")};var saving by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
  val value=amount.trim().replace(',','.').toDoubleOrNull()
- val workers=listOf("أحمد حسن","أحمد ياسر","محمد السيد","محمد","عامل آخر")
+ val workers=listOf("حلاوة","ياسين","عبده ياسر")
  Surface(Modifier.fillMaxSize(),color=AdvBg){Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)){
   TextButton(onClick=onBack){Text("رجوع",color=AdvGreen)}
   Text("تسجيل سلفة عامل",color=AdvDark,fontSize=25.sp,fontWeight=FontWeight.ExtraBold)
@@ -52,7 +53,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder:String,createdBy:String,onBa
    val advance=hashMapOf<String,Any>("workerName" to worker,"custodyHolder" to custodyHolder,"amount" to value,"createdBy" to createdBy,"notes" to notes.trim(),"monthKey" to advMonth(),"createdAt" to FieldValue.serverTimestamp(),"createdAtLocal" to now,"status" to "active","cleared" to false,"expenseId" to eid)
    val expense=hashMapOf<String,Any>("description" to "سلفة عامل: $worker"+if(notes.isBlank())"" else " - "+notes.trim(),"amount" to value,"currency" to "EGP","employeeName" to custodyHolder,"employeeCode" to "","recordedBy" to createdBy,"createdBy" to createdBy,"category" to "سلف عمال","expenseType" to "worker_advance","advanceWorkerName" to worker,"advanceId" to aid,"needsManagerReview" to false,"reviewStatus" to "not_required","createdAt" to FieldValue.serverTimestamp(),"createdAtLocal" to now,"status" to "active")
    db.runBatch{b->b.set(db.collection("worker_advances").document(aid),advance);b.set(db.collection("expenses").document(eid),expense)}
-    .addOnSuccessListener{saving=false;onSaved()}.addOnFailureListener{e->saving=false;error="تعذر تسجيل السلفة: "+(e.localizedMessage?:"حاول مرة أخرى")}
+    .addOnSuccessListener{saving=false;onSaved()}.addOnFailureListener{e->saving=false;error="تعذر تسجيل السلفة ["+((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName)+"]: "+(e.localizedMessage?:"حاول مرة أخرى")}
   },enabled=!saving&&worker.isNotBlank()&&value!=null&&value>0,modifier=Modifier.fillMaxWidth().height(54.dp),colors=ButtonDefaults.buttonColors(containerColor=AdvGold)){Text(if(saving)"جارٍ التسجيل..." else "تسجيل السلفة",fontWeight=FontWeight.Bold)}
  }}
 }
