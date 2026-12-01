@@ -225,7 +225,7 @@ internal fun FinanceDashboardScreen(
 @Composable
 internal fun FinancialActionsScreen(
     onFundCustody: () -> Unit,
-    onOpenReports: () -> Unit,
+    onOpenStatistics: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenReview: () -> Unit,
     onOpenAllExpenses: () -> Unit,
@@ -243,7 +243,7 @@ internal fun FinancialActionsScreen(
             Text("إدارة تمويل العهد والتقارير المالية", color = FinanceMuted, fontSize = 13.sp)
             Spacer(Modifier.height(22.dp))
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
-            FinanceAction("▤", "التقارير المالية", "التقارير اليومية والشهرية والسنوية", onOpenReports)
+            FinanceAction("📊", "الإحصائيات", "إجمالي المصروفات حسب التصنيف", onOpenStatistics)
             FinanceAction("▤", "كل المصروفات", "عرض وبحث في جميع المصروفات المسجلة", onOpenAllExpenses)
         }
     }
@@ -344,6 +344,134 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen),
                 shape = RoundedCornerShape(15.dp)
             ) { Text(if (saving) "جارٍ حفظ التمويل..." else "تأكيد تمويل العهدة", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+private data class ExpenseCategoryTotal(val name: String, val icon: String, val amount: Double)
+
+private fun statisticsCategoryName(raw: String): String = when (raw.trim()) {
+    "صيانة ومصنعية" -> "صيانة سيارات"
+    "خامات وقطع غيار ومستلزمات تشغيل", "أدوات وسلامة ومستلزمات عامة" -> "مستلزمات ورشة"
+    else -> raw.trim().ifBlank { "أخرى" }
+}
+
+private fun statisticsCategoryIcon(category: String): String = when (category) {
+    "وقود" -> "⛽"
+    "مأكولات ومشروبات" -> "🥪"
+    "خامات" -> "🧱"
+    "مستلزمات انتاج", "مستلزمات إنتاج" -> "⚙️"
+    "مستلزمات ورشة" -> "🛠️"
+    "تشغيل ومصنعية" -> "🔧"
+    "مواصلات وانتقالات", "نقل وشحن" -> "🚚"
+    "صيانة سيارات" -> "🚗"
+    "كارتات ورسوم عبور" -> "🛣️"
+    "إكراميات" -> "💵"
+    else -> "📌"
+}
+
+private fun statisticsMoney(value: Double): String =
+    java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(value)
+
+@Composable
+internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
+    var expenseRows by remember { mutableStateOf<List<Triple<String, Double, Pair<String, Date?>>>(emptyList()) }
+    var closedAtByEmployee by remember { mutableStateOf<Map<String, Date>>(emptyMap()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        val db = FirebaseFirestore.getInstance()
+        val expenseListener = db.collection("expenses").addSnapshotListener { snapshot, e ->
+            if (e != null) {
+                error = e.localizedMessage ?: "تعذر تحميل المصروفات"
+                loading = false
+            } else if (snapshot != null) {
+                expenseRows = snapshot.documents
+                    .filter { it.getString("status") == "active" }
+                    .map { doc ->
+                        Triple(
+                            doc.getString("employeeName").orEmpty(),
+                            (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
+                            Pair(doc.getString("category").orEmpty(), doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date))
+                        )
+                    }
+                loading = false
+                error = null
+            }
+        }
+        val periodListener = db.collection("custody_periods").addSnapshotListener { snapshot, e ->
+            if (e == null && snapshot != null) {
+                closedAtByEmployee = snapshot.documents.groupBy { it.getString("employeeName").orEmpty() }
+                    .mapValues { (_, docs) ->
+                        docs.mapNotNull { doc -> doc.getTimestamp("closedAt")?.toDate() ?: (doc.get("closedAtLocal") as? Date) }
+                            .maxByOrNull { it.time } ?: Date(0)
+                    }
+            }
+        }
+        onDispose { expenseListener.remove(); periodListener.remove() }
+    }
+
+    val totals = expenseRows
+        .filter { (employee, _, categoryAndDate) ->
+            val cutoff = if (employee == "عمرو") {
+                maxOf(closedAtByEmployee["عمرو"]?.time ?: 0L, closedAtByEmployee["عمرو سامي"]?.time ?: 0L)
+            } else {
+                closedAtByEmployee[employee]?.time ?: 0L
+            }
+            val date = categoryAndDate.second
+            if (date == null) cutoff == 0L else date.time > cutoff
+        }
+        .groupBy { statisticsCategoryName(it.third.first) }
+        .map { (category, rows) ->
+            ExpenseCategoryTotal(category, statisticsCategoryIcon(category), rows.sumOf { it.second })
+        }
+        .filter { it.amount != 0.0 }
+        .sortedByDescending { it.amount }
+    val grandTotal = totals.sumOf { it.amount }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("رجوع", color = FinanceGreen, fontWeight = FontWeight.Bold) }
+                Text("الإدارة المالية", color = FinanceMuted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("الإحصائيات", color = FinanceDark, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text("إجمالي المصروفات حسب التصنيف", color = FinanceMuted, fontSize = 13.sp)
+            Spacer(Modifier.height(15.dp))
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = FinanceDark)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("إجمالي المصروفات", color = Color(0xFFD7E9E0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("${statisticsMoney(grandTotal)} جنيه", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+            if (loading) {
+                Spacer(Modifier.height(14.dp))
+                Text("جارٍ تحميل الإحصائيات...", color = FinanceMuted, fontSize = 12.sp)
+            }
+            if (error != null) {
+                Spacer(Modifier.height(12.dp))
+                Text("تعذر تحميل الإحصائيات: ${error}", color = Color(0xFFB45309), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(14.dp))
+            if (!loading && totals.isEmpty() && error == null) {
+                Text("لا توجد مصروفات مسجلة في الفترة الحالية.", color = FinanceMuted, fontSize = 13.sp)
+            }
+            totals.forEach { item ->
+                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(13.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.icon, fontSize = 24.sp)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(item.name, color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("إجمالي التصنيف", color = FinanceMuted, fontSize = 10.sp)
+                        }
+                        Text("${statisticsMoney(item.amount)} ج", color = FinanceGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
