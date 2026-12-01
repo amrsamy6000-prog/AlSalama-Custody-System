@@ -268,7 +268,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showSettlement by remember(account.code) { mutableStateOf(false) }
     var showFunding by remember(account.code) { mutableStateOf(false) }
     var showFinancialActions by remember(account.code) { mutableStateOf(false) }
-    var showReports by remember(account.code) { mutableStateOf(false) }
+    var showStatistics by remember(account.code) { mutableStateOf(false) }
     var showNotifications by remember(account.code) { mutableStateOf(false) }
     var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
@@ -279,11 +279,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showReports || showNotifications || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || professionalMode
     ) {
         when {
             showSettlement -> showSettlement = false
-            showReports -> { showReports = false; if (returnToFinancialActions) showFinancialActions = true }
+            showStatistics -> { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true }
             showNotifications -> {
                 showNotifications = false
                 if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
@@ -359,14 +359,14 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     }
 
     if (isFinance) {
-        if (showReports) {
-            FinancialReportsScreen(onBack = { showReports = false; if (returnToFinancialActions) showFinancialActions = true })
+        if (showStatistics) {
+            ExpenseStatisticsScreen(onBack = { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true })
             return
         }
         if (showFinancialActions) {
             FinancialActionsScreen(
                 onFundCustody = { returnToFinancialActions = true; showFinancialActions = false; showFunding = true },
-                onOpenReports = { returnToFinancialActions = true; showFinancialActions = false; showReports = true },
+                onOpenStatistics = { returnToFinancialActions = true; showFinancialActions = false; showStatistics = true },
                 onOpenNotifications = { returnToFinancialActions = true; showFinancialActions = false; showNotifications = true },
                 onOpenReview = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "مراجعة المصروفات غير المصنفة" },
                 onOpenAllExpenses = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "جميع العهد والمصروفات" },
