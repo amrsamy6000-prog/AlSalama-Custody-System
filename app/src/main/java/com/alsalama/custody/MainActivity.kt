@@ -420,7 +420,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             account = account,
             onProfessional = { professionalMode = true },
             allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله",
-            onSignOut = onSignOut
+            onSignOut = onSignOut,
+            onQuickAdvance = { showQuickAdvance = true }
         )
         return
     }
