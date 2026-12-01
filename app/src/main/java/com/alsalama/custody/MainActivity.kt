@@ -877,7 +877,9 @@ private data class ExpenseRecord(
     val category: String,
     val needsManagerReview: Boolean,
     val createdAt: Date?,
-    val pendingSync: Boolean = false
+    val pendingSync: Boolean = false,
+    val isWorkerAdvance: Boolean = false,
+    val advanceWorkerName: String = ""
 )
 
 private data class PersonCustodyMovement(
@@ -956,6 +958,12 @@ private fun ExpenseEntryCard(
                     fontWeight = FontWeight.Bold,
                     lineHeight = 27.sp
                 )
+                if (item.isWorkerAdvance) {
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("سلفة عامل" + if (item.advanceWorkerName.isNotBlank()) " · " + item.advanceWorkerName else "",
+                        modifier = Modifier.background(Color(0xFFFFE9C7), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+                        color = Color(0xFF8A570B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
                 if (isHistorical || isNew) {
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(
@@ -1097,7 +1105,9 @@ private fun PersonExpensesScreen(
                                 category = doc.getString("category").orEmpty(),
                                 needsManagerReview = doc.getBoolean("needsManagerReview") ?: false,
                                 createdAt = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate(),
-                                pendingSync = doc.metadata.hasPendingWrites()
+                                pendingSync = doc.metadata.hasPendingWrites(),
+                                isWorkerAdvance = doc.getString("expenseType") == "worker_advance",
+                                advanceWorkerName = doc.getString("advanceWorkerName").orEmpty()
                             )
                         }
                         .sortedByDescending { it.createdAt ?: Date(0) }
