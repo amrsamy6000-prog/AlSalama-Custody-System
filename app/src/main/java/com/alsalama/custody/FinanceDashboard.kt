@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import java.math.BigDecimal
 import java.util.Date
+import kotlinx.coroutines.delay
 import java.util.UUID
 
 private val FinanceGreen = Color(0xFF176B55)
@@ -370,19 +372,48 @@ private fun statisticsCategoryIcon(category: String): String = when (category) {
     else -> "📌"
 }
 
+private fun statisticsMonthBounds(nowMillis: Long = System.currentTimeMillis()): Pair<Long, Long> {
+    val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo")).apply {
+        timeInMillis = nowMillis
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val start = calendar.timeInMillis
+    calendar.add(java.util.Calendar.MONTH, 1)
+    return start to calendar.timeInMillis
+}
+
+private fun statisticsMonthLabel(nowMillis: Long): String =
+    java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale("ar", "EG")).apply {
+        timeZone = java.util.TimeZone.getTimeZone("Africa/Cairo")
+    }.format(Date(nowMillis))
+
 private fun statisticsMoney(value: Double): String =
     java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(value)
 
 @Composable
 internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
-    var expenseRows by remember { mutableStateOf<List<Triple<String, Double, Pair<String, Date?>>>(emptyList()) }
-    var closedAtByEmployee by remember { mutableStateOf<Map<String, Date>>(emptyMap()) }
+    var expenseRows by remember { mutableStateOf<List<Pair<String, Pair<Double, Pair<String, Date?>>>>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var monthStartMillis by remember { mutableStateOf(statisticsMonthBounds().first) }
+
+    // Recalculate at Cairo midnight on the first day of every month, even if this screen stays open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val bounds = statisticsMonthBounds(now)
+            monthStartMillis = bounds.first
+            delay((bounds.second - now).coerceAtLeast(1000L))
+            monthStartMillis = statisticsMonthBounds().first
+        }
+    }
 
     DisposableEffect(Unit) {
-        val db = FirebaseFirestore.getInstance()
-        val expenseListener = db.collection("expenses").addSnapshotListener { snapshot, e ->
+        val expenseListener = FirebaseFirestore.getInstance().collection("expenses").addSnapshotListener { snapshot, e ->
             if (e != null) {
                 error = e.localizedMessage ?: "تعذر تحميل المصروفات"
                 loading = false
@@ -390,41 +421,31 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                 expenseRows = snapshot.documents
                     .filter { it.getString("status") == "active" }
                     .map { doc ->
-                        Triple(
-                            doc.getString("employeeName").orEmpty(),
-                            (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
-                            Pair(doc.getString("category").orEmpty(), doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date))
+                        val description = doc.getString("description").orEmpty()
+                        val storedCategory = doc.getString("category").orEmpty()
+                        val category = storedCategory.ifBlank { classifyExpense(description).category }
+                        val date = doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date)
+                        Pair(
+                            category,
+                            Pair((doc.get("amount") as? Number)?.toDouble() ?: 0.0, Pair(description, date))
                         )
                     }
                 loading = false
                 error = null
             }
         }
-        val periodListener = db.collection("custody_periods").addSnapshotListener { snapshot, e ->
-            if (e == null && snapshot != null) {
-                closedAtByEmployee = snapshot.documents.groupBy { it.getString("employeeName").orEmpty() }
-                    .mapValues { (_, docs) ->
-                        docs.mapNotNull { doc -> doc.getTimestamp("closedAt")?.toDate() ?: (doc.get("closedAtLocal") as? Date) }
-                            .maxByOrNull { it.time } ?: Date(0)
-                    }
-            }
-        }
-        onDispose { expenseListener.remove(); periodListener.remove() }
+        onDispose { expenseListener.remove() }
     }
 
+    // Statistics are monthly totals and deliberately ignore custody-period closures/settlements.
     val totals = expenseRows
-        .filter { (employee, _, categoryAndDate) ->
-            val cutoff = if (employee == "عمرو") {
-                maxOf(closedAtByEmployee["عمرو"]?.time ?: 0L, closedAtByEmployee["عمرو سامي"]?.time ?: 0L)
-            } else {
-                closedAtByEmployee[employee]?.time ?: 0L
-            }
-            val date = categoryAndDate.second
-            if (date == null) cutoff == 0L else date.time > cutoff
+        .filter { (_, amountAndDetails) ->
+            val date = amountAndDetails.second.second
+            date != null && date.time >= monthStartMillis
         }
-        .groupBy { statisticsCategoryName(it.third.first) }
+        .groupBy { statisticsCategoryName(it.first) }
         .map { (category, rows) ->
-            ExpenseCategoryTotal(category, statisticsCategoryIcon(category), rows.sumOf { it.second })
+            ExpenseCategoryTotal(category, statisticsCategoryIcon(category), rows.sumOf { it.second.first })
         }
         .filter { it.amount != 0.0 }
         .sortedByDescending { it.amount }
@@ -439,10 +460,11 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text("الإحصائيات", color = FinanceDark, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text("إجمالي المصروفات حسب التصنيف", color = FinanceMuted, fontSize = 13.sp)
+            Text(statisticsMonthLabel(monthStartMillis), color = FinanceGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(15.dp))
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = FinanceDark)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("إجمالي المصروفات", color = Color(0xFFD7E9E0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("إجمالي مصروفات الشهر", color = Color(0xFFD7E9E0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(5.dp))
                     Text("${statisticsMoney(grandTotal)} جنيه", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                 }
@@ -457,7 +479,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(14.dp))
             if (!loading && totals.isEmpty() && error == null) {
-                Text("لا توجد مصروفات مسجلة في الفترة الحالية.", color = FinanceMuted, fontSize = 13.sp)
+                Text("لا توجد مصروفات مسجلة خلال هذا الشهر.", color = FinanceMuted, fontSize = 13.sp)
             }
             totals.forEach { item ->
                 Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(13.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
@@ -465,7 +487,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                         Text(item.icon, fontSize = 24.sp)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(item.name, color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("إجمالي التصنيف", color = FinanceMuted, fontSize = 10.sp)
+                            Text("إجمالي الشهر", color = FinanceMuted, fontSize = 10.sp)
                         }
                         Text("${statisticsMoney(item.amount)} ج", color = FinanceGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                     }
