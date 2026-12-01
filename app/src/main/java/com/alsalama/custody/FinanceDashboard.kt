@@ -240,7 +240,7 @@ internal fun FinancialActionsScreen(
             }
             Spacer(Modifier.height(12.dp))
             Text("الإجراءات المالية", color = FinanceDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("إدارة تمويل العهد والتقارير المالية", color = FinanceMuted, fontSize = 13.sp)
+            Text("إدارة تمويل العهد والإحصائيات", color = FinanceMuted, fontSize = 13.sp)
             Spacer(Modifier.height(22.dp))
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
             FinanceAction("📊", "الإحصائيات", "إجمالي المصروفات حسب التصنيف", onOpenStatistics)
