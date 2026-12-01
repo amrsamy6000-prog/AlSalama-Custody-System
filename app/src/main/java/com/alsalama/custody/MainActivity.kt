@@ -270,6 +270,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showFinancialActions by remember(account.code) { mutableStateOf(false) }
     var showStatistics by remember(account.code) { mutableStateOf(false) }
     var showNotifications by remember(account.code) { mutableStateOf(false) }
+    var showWorkerAdvances by remember(account.code) { mutableStateOf(false) }
+    var showQuickAdvance by remember(account.code) { mutableStateOf(false) }
     var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
@@ -279,9 +281,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showQuickAdvance || professionalMode
     ) {
         when {
+            showQuickAdvance -> showQuickAdvance = false
+            showWorkerAdvances -> showWorkerAdvances = false
             showSettlement -> showSettlement = false
             showStatistics -> { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true }
             showNotifications -> {
@@ -301,6 +305,14 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         }
     }
 
+    if (showQuickAdvance) {
+        WorkerAdvanceEntryScreen(custodyHolder = account.displayName, createdBy = account.displayName, onBack = { showQuickAdvance = false }, onSaved = { showQuickAdvance = false })
+        return
+    }
+    if (showWorkerAdvances) {
+        WorkerAdvancesManagementScreen(createdBy = account.displayName, onBack = { showWorkerAdvances = false })
+        return
+    }
     if (showSettlement) {
         CustodySettlementScreen(employee = selectedPerson.orEmpty(), createdBy = account.displayName, onBack = { showSettlement = false })
         return
@@ -351,7 +363,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     account = account,
                     onProfessional = { openedSection = null },
                     onSignOut = onSignOut,
-                    allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
+                    allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله",
+                    onQuickAdvance = { showQuickAdvance = true }
                 )
             else -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
         }
@@ -369,7 +382,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                 onOpenStatistics = { returnToFinancialActions = true; showFinancialActions = false; showStatistics = true },
                 onOpenNotifications = { returnToFinancialActions = true; showFinancialActions = false; showNotifications = true },
                 onOpenReview = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "مراجعة المصروفات غير المصنفة" },
-                onOpenAllExpenses = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "جميع العهد والمصروفات" },
+                onOpenAllExpenses = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "السجل" },
+                onOpenWorkerAdvances = { showFinancialActions = false; showWorkerAdvances = true },
                 onBack = { showFinancialActions = false; returnToFinancialActions = false },
                 onSignOut = onSignOut
             )
@@ -417,6 +431,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TopBar(onSignOut)
+            if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start) {
+                    TextButton(onClick = onQuickAdvance) { Text("♙  سلفة عامل", color = Color(0xFF9A6A18), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
             Spacer(modifier = Modifier.height(24.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -604,7 +623,8 @@ private fun ExpenseQuickEntryScreen(
     account: LoginAccount,
     onProfessional: () -> Unit,
     onSignOut: () -> Unit,
-    allowBeneficiarySelection: Boolean = false
+    allowBeneficiarySelection: Boolean = false,
+    onQuickAdvance: () -> Unit = {}
 ) {
     var amount by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
