@@ -431,11 +431,6 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TopBar(onSignOut)
-            if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start) {
-                    TextButton(onClick = onQuickAdvance) { Text("♙  سلفة عامل", color = Color(0xFF9A6A18), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                }
-            }
             Spacer(modifier = Modifier.height(24.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -655,6 +650,11 @@ private fun ExpenseQuickEntryScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TopBar(onSignOut)
+            if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start) {
+                    TextButton(onClick = onQuickAdvance) { Text("♙  سلفة عامل", color = Color(0xFF9A6A18), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
             Spacer(modifier = Modifier.height(30.dp))
             Text("تسجيل مصروف", color = SalamaDark, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(6.dp))
