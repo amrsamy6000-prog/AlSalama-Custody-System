@@ -53,6 +53,32 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /worker_advances/{advanceId} {
+      allow read: if isVerifiedEmployee();
+      allow create: if isVerifiedEmployee()
+        && request.resource.data.keys().hasAll(['workerName','custodyHolder','amount','createdBy','createdAt','createdAtLocal','status'])
+        && request.resource.data.workerName is string
+        && request.resource.data.custodyHolder is string
+        && request.resource.data.amount is number && request.resource.data.amount > 0
+        && request.resource.data.createdBy is string
+        && request.resource.data.status == 'active';
+      allow update: if isVerifiedEmployee()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cleared','archiveId','clearedAt']);
+      allow delete: if false;
+    }
+
+    match /worker_advance_archives/{archiveId} {
+      allow read: if isVerifiedEmployee();
+      allow create: if isVerifiedEmployee()
+        && request.resource.data.keys().hasAll(['advanceIds','total','count','createdBy','createdAt','createdAtLocal'])
+        && request.resource.data.advanceIds is list
+        && request.resource.data.total is number && request.resource.data.count is number
+        && request.resource.data.createdBy is string;
+      allow update: if isVerifiedEmployee()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['undone','undoneBy','undoneAt']);
+      allow delete: if false;
+    }
+
     match /custody_periods/{periodId} {
       allow read: if isVerifiedEmployee();
       allow create: if isVerifiedEmployee()
