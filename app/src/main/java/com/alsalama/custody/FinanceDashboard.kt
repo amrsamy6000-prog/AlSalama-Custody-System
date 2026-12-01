@@ -421,7 +421,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                 loading = false
             } else if (snapshot != null) {
                 expenseRows = snapshot.documents
-                    .filter { it.getString("status") == "active" }
+                    .filter { it.getString("status") == "active" && it.getString("expenseType") != "worker_advance" }
                     .map { doc ->
                         val description = doc.getString("description").orEmpty()
                         val storedCategory = doc.getString("category").orEmpty()
