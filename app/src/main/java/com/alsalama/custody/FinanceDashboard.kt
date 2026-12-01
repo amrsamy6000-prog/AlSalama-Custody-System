@@ -231,6 +231,7 @@ internal fun FinancialActionsScreen(
     onOpenNotifications: () -> Unit,
     onOpenReview: () -> Unit,
     onOpenAllExpenses: () -> Unit,
+    onOpenWorkerAdvances: () -> Unit,
     onBack: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -246,7 +247,8 @@ internal fun FinancialActionsScreen(
             Spacer(Modifier.height(22.dp))
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
             FinanceAction("📊", "الإحصائيات", "إجمالي المصروفات حسب التصنيف", onOpenStatistics)
-            FinanceAction("▤", "كل المصروفات", "عرض وبحث في جميع المصروفات المسجلة", onOpenAllExpenses)
+            FinanceAction("▤", "السجل", "عرض وبحث في جميع المصروفات المسجلة", onOpenAllExpenses)
+            FinanceAction("♙", "سلف العمال", "متابعة سلف العمال وتصفية كشف الشهر", onOpenWorkerAdvances)
         }
     }
 }
