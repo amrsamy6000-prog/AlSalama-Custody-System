@@ -118,14 +118,14 @@ private data class LoginAccount(
 private val loginAccounts = listOf(
     LoginAccount("", "عمرو سامي", "مدير التطبيق", listOf(
         "إدارة المستخدمين والصلاحيات", "جميع العهد والمصروفات",
-        "التقارير والإعدادات", "تسجيل مصروفاته ومصروفات أحمد حسن"
+        "التقارير والإعدادات", "تسجيل مصروفاته الشخصية"
     )),
     LoginAccount("", "سامي هنداوي", "الإدارة المالية", listOf(
         "لوحة متابعة العهد الأربعة", "تمويل العهد",
         "الإجماليات والأرصدة والتقارير"
     )),
     LoginAccount("", "عبدالله", "مسؤول العمليات", listOf(
-        "تسجيل مصروفاته ومصروفات أحمد حسن", "الاطلاع على جميع العهد والمصروفات"
+        "تسجيل مصروفاته الشخصية", "الاطلاع على جميع العهد والمصروفات"
     )),
     LoginAccount("", "أحمد حمدي", "موظف", listOf(
         "تسجيل مصروفاته الشخصية", "الاطلاع على بياناته المالية فقط"
@@ -358,12 +358,12 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     onSignOut = onSignOut,
                     canSettle = false
                 )
-            "تسجيل مصروفاته ومصروفات أحمد حسن", "تسجيل مصروفاته الشخصية" ->
+            "تسجيل مصروفاته الشخصية", "تسجيل مصروفاته الشخصية" ->
                 ExpenseQuickEntryScreen(
                     account = account,
                     onProfessional = { openedSection = null },
                     onSignOut = onSignOut,
-                    allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله",
+                    allowBeneficiarySelection = false,
                     onQuickAdvance = { showQuickAdvance = true }
                 )
             else -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
@@ -419,7 +419,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         ExpenseQuickEntryScreen(
             account = account,
             onProfessional = { professionalMode = true },
-            allowBeneficiarySelection = account.displayName == "عمرو سامي" || account.displayName == "عبدالله",
+            allowBeneficiarySelection = false,
             onSignOut = onSignOut,
             onQuickAdvance = { showQuickAdvance = true }
         )
