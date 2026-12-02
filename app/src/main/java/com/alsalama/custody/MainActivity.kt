@@ -340,6 +340,14 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
                     else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
                 }
+            "السجل" ->
+                ManagedExpensesScreen(
+                    title = "سجل المصروفات",
+                    allowedEmployees = null,
+                    reviewOnly = false,
+                    onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true },
+                    historyMode = true
+                )
             "التقارير والإعدادات" -> AdminToolsScreen(
                 onReports = { returnToAdminTools = true; openedSection = "التقارير" },
                 onReview = { returnToAdminTools = true; openedSection = "مراجعة المصروفات غير المصنفة" },
