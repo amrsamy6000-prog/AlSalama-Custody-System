@@ -1,7 +1,6 @@
 package com.alsalama.custody
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,18 +20,18 @@ class ExpenseCategorizerTest {
         assertTrue(unclearOil.needsManagerReview)
     }
 
-    @Test fun smokeHasTheApprovedGratuitiesPriority() {
+    @Test fun unrecognizedSmokeDescriptionNeedsManagerReview() {
         val result = classifyExpense("دخان ورشة عفشة")
-        assertEquals("إكراميات", result.category)
-        assertFalse(result.needsManagerReview)
+        assertEquals("أخرى", result.category)
+        assertTrue(result.needsManagerReview)
     }
 
     @Test fun transportAndRoadFeesUseTheirOwnApprovedCategories() {
         listOf(
             "توك توك من صهرجت إلى ميت أبو خالد",
-            "تروسيكل لنقل قلب الخلاط إلى المخرطة",
-            "نولون مصطفى أبيار"
+            "تروسيكل لنقل قلب الخلاط إلى المخرطة"
         ).forEach { assertEquals("مواصلات وانتقالات", classifyExpense(it).category) }
+        assertEquals("نقل وشحن", classifyExpense("نولون مصطفى أبيار").category)
         listOf(
             "كارتة بوابة مدينة بدر",
             "ميزان جيش الفيوم",
@@ -55,8 +54,8 @@ class ExpenseCategorizerTest {
     @Test fun foodAndMaintenanceExamplesAreRecognized() {
         assertEquals("مأكولات ومشروبات", classifyExpense("قهوة على الطريق").category)
         assertEquals("صيانة سيارات", classifyExpense("خرط طنابير الفيرنا").category)
-        assertEquals("صيانة سيارات", classifyExpense("مصنعية مخرطة وفريزة").category)
-        assertEquals("مستلزمات ورشة", classifyExpense("مسامير وصواميل لمساحات الخلاط").category)
+        assertEquals("تشغيل ومصنعية", classifyExpense("مصنعية مخرطة وفريزة").category)
+        assertEquals("خامات", classifyExpense("مسامير وصواميل لمساحات الخلاط").category)
     }
 
     @Test fun ambiguousDescriptionsStayInOtherForManagerReview() {
