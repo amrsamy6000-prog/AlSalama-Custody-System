@@ -218,7 +218,8 @@ private fun FastExpenseReviewScreen(onBack: () -> Unit, allowedEmployees: List<S
     var pending by remember { mutableStateOf<List<ManagedExpense>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var savingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(allowedEmployees) {
@@ -228,9 +229,11 @@ private fun FastExpenseReviewScreen(onBack: () -> Unit, allowedEmployees: List<S
                 loading = false
             } else if (snap != null) {
                 pending = snap.documents
-                    .filter { it.getString("status") == "active" &&
-                        (allowedEmployees == null || it.getString("employeeName") in allowedEmployees) &&
-                        (it.getBoolean("needsManagerReview") == true || it.getString("reviewStatus") == "pending") }
+                    .filter { d ->
+                        d.getString("status") == "active" &&
+                            d.getBoolean("needsManagerReview") == true &&
+                            (allowedEmployees == null || d.getString("employeeName") in allowedEmployees)
+                    }
                     .map { d ->
                         ManagedExpense(
                             d.id,
@@ -238,7 +241,7 @@ private fun FastExpenseReviewScreen(onBack: () -> Unit, allowedEmployees: List<S
                             d.getString("recordedBy") ?: d.getString("createdBy") ?: d.getString("employeeName").orEmpty(),
                             d.getString("description").orEmpty(),
                             (d.get("amount") as? Number)?.toDouble() ?: 0.0,
-                            d.getString("category").orEmpty().ifBlank { "أخرى" },
+                            d.getString("category").orEmpty(),
                             true,
                             mgDate(d),
                             d.getString("status").orEmpty()
@@ -252,8 +255,9 @@ private fun FastExpenseReviewScreen(onBack: () -> Unit, allowedEmployees: List<S
         onDispose { listener.remove() }
     }
 
+    val current = pending.firstOrNull()
     Surface(Modifier.fillMaxSize(), color = MgBg) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -262,100 +266,113 @@ private fun FastExpenseReviewScreen(onBack: () -> Unit, allowedEmployees: List<S
                 TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
                     Text("رجوع", color = MgGreen, fontSize = 15.sp)
                 }
-                Text("مصروفات تحتاج مراجعة", color = MgDark, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("مراجعة التصنيف", color = MgDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text("المتبقي للمراجعة: ${pending.size}", color = MgGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            if (saveError != null) {
-                Text(saveError.orEmpty(), color = Color(0xFFB42318), fontSize = 12.sp)
-            }
+            Text("المتبقي: ${pending.size} مصروف", color = MgGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MgGreen)
                 }
                 error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("تعذر تحميل المصروفات: ${error}", color = Color(0xFFB42318), textAlign = TextAlign.Center)
+                    Text("تعذر تحميل المصروفات: $error", color = Color(0xFFB42318), textAlign = TextAlign.Center)
                 }
-                pending.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("ممتاز! مفيش مصروفات محتاجة مراجعة", color = MgGreen, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                current == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("ممتاز! مفيش مصروفات البرنامج عجز عن تصنيفها", color = MgGreen,
+                        fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(pending, key = { it.id }) { item ->
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(item.employee, color = MgDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Text("${mgMoney(item.amount)} جنيه", color = MgGreen, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-                                Text(
-                                    item.description.ifBlank { "بدون وصف" },
-                                    color = MgDark,
-                                    fontSize = 14.sp,
-                                    maxLines = 2
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text("اختار التصنيف الصحيح:", color = MgMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                categories.chunked(2).forEach { pair ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        pair.forEach { category ->
-                                            val isSaving = item.id in savingIds
-                                            Button(
-                                                onClick = {
-                                                    if (item.id !in savingIds) {
-                                                        savingIds = savingIds + item.id
-                                                        saveError = null
-                                                        FirebaseFirestore.getInstance().collection("expenses").document(item.id)
-                                                            .update(
-                                                                mapOf(
-                                                                    "category" to category,
-                                                                    "needsManagerReview" to false,
-                                                                    "reviewStatus" to "reviewed"
-                                                                )
-                                                            )
-                                                            .addOnSuccessListener {
-                                                                savingIds = savingIds - item.id
-                                                            }
-                                                            .addOnFailureListener { failure ->
-                                                                savingIds = savingIds - item.id
-                                                                saveError = "تعذر حفظ التصنيف. حاول مرة تانية."
-                                                            }
-                                                    }
-                                                },
-                                                enabled = !isSaving,
-                                                modifier = Modifier.weight(1f).heightIn(min = 38.dp),
-                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                                                shape = RoundedCornerShape(9.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (item.category == category) MgGreen else Color(0xFFEAF2EE),
-                                                    contentColor = if (item.category == category) Color.White else MgDark,
-                                                    disabledContainerColor = Color(0xFFD7E2DC)
+                else -> {
+                    Spacer(Modifier.height(20.dp))
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                            Text(
+                                current.description.ifBlank { "مصروف بدون وصف" },
+                                color = MgDark,
+                                fontSize = 27.sp,
+                                lineHeight = 35.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(current.employee, color = MgMuted, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Text("اختار التصنيف الصحيح", color = MgDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (selectedCategory == null) "اضغط على التصنيف مرة لاختياره، واضغط عليه مرة ثانية للتأكيد"
+                        else "تم اختيار «$selectedCategory» — اضغط عليه مرة ثانية للحفظ",
+                        color = MgMuted, fontSize = 12.sp, lineHeight = 19.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    categories.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { category ->
+                                val selected = selectedCategory == category
+                                Button(
+                                    onClick = {
+                                        if (saving) return@Button
+                                        if (!selected) {
+                                            selectedCategory = category
+                                            saveError = null
+                                        } else {
+                                            saving = true
+                                            saveError = null
+                                            FirebaseFirestore.getInstance().collection("expenses")
+                                                .document(current.id)
+                                                .update(
+                                                    mapOf(
+                                                        "category" to category,
+                                                        "needsManagerReview" to false,
+                                                        "reviewStatus" to "reviewed"
+                                                    )
                                                 )
-                                            ) {
-                                                Text(
-                                                    if (isSaving) "جارٍ الحفظ" else category,
-                                                    fontSize = 11.sp,
-                                                    maxLines = 2,
-                                                    textAlign = TextAlign.Center,
-                                                    lineHeight = 13.sp
-                                                )
-                                            }
+                                                .addOnSuccessListener {
+                                                    pending = pending.filterNot { it.id == current.id }
+                                                    selectedCategory = null
+                                                    saving = false
+                                                }
+                                                .addOnFailureListener { failure ->
+                                                    saving = false
+                                                    saveError = "تعذر حفظ التصنيف: " +
+                                                        (failure.localizedMessage ?: "راجع صلاحيات الحساب")
+                                                }
                                         }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                    }
+                                    },
+                                    enabled = !saving,
+                                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selected) MgDark else MgGreen
+                                    )
+                                ) {
+                                    Text(
+                                        if (selected) "✓ $category — تأكيد" else category,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 17.sp
+                                    )
                                 }
                             }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (saving) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(20.dp), color = MgGreen, strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("جارٍ حفظ التصنيف...", color = MgGreen, fontSize = 13.sp)
+                        }
+                    }
+                    if (saveError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(saveError.orEmpty(), color = Color(0xFFB42318), fontSize = 13.sp)
                     }
                 }
             }
