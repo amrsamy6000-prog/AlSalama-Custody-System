@@ -1044,6 +1044,32 @@ private fun ExpenseEntryCard(
         }
     }
 
+    if (showNoOpenCustodyDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoOpenCustodyDialog = false },
+            title = {
+                Text(
+                    "لا توجد عهدة مفتوحة",
+                    color = SalamaDark,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Text(
+                    "لا توجد عهدة مفتوحة حاليًا لهذا الموظف.",
+                    color = MutedText,
+                    fontSize = 15.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showNoOpenCustodyDialog = false }) {
+                    Text("حسنًا", color = SalamaGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
     if (showFundingSource) {
         AlertDialog(
             onDismissRequest = { showFundingSource = false },
@@ -1115,6 +1141,7 @@ private fun PersonExpensesScreen(
     var historyDates by remember(person) { mutableStateOf<List<Date>>(emptyList()) }
     var closedAt by remember(person) { mutableStateOf<Date?>(null) }
     var showClosedPeriods by remember(person) { mutableStateOf(false) }
+    var showNoOpenCustodyDialog by remember(person) { mutableStateOf(false) }
     val selectedHistoryDate = historyDates.lastOrNull()
     val scrollState = rememberScrollState()
 
@@ -1375,7 +1402,12 @@ private fun PersonExpensesScreen(
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                 ) {
                     Button(
-                        onClick = onSettle,
+                        onClick = {
+                            val hasOpenCustody = movementsLoaded &&
+                                activeMovements.any { it.type == "funding" && it.amount > 0.0 }
+                            if (hasOpenCustody) onSettle() else showNoOpenCustodyDialog = true
+                        },
+                        enabled = movementsLoaded,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(
