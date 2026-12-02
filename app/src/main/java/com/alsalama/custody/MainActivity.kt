@@ -334,9 +334,10 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     if (selectedPerson != null) {
                         PersonExpensesScreen(
                             person = selectedPerson.orEmpty(),
-                            onSettle = { showSettlement = true },
+                            onSettle = { },
                             onBack = { selectedPerson = null },
-                            onSignOut = onSignOut
+                            onSignOut = onSignOut,
+                            canSettle = false
                         )
                     } else {
                         FinanceDashboardScreen(
