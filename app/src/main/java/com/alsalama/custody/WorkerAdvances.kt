@@ -247,13 +247,6 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     ) {
                         Text("✓   تصفية جميع السلف", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(
-                        "التصفية تحفظ الكشف في الأرشيف ولا تحذف المصروفات المسجلة",
-                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
-                        color = Color(0xFF718079),
-                        fontSize = 10.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
                 }
             }
         }
