@@ -36,7 +36,8 @@ private val MgBg = Color(0xFFF2F6F4)
 
 private data class ManagedExpense(
     val id: String, val employee: String, val recorder: String, val description: String,
-    val amount: Double, val category: String, val review: Boolean, val date: Date?
+    val amount: Double, val category: String, val review: Boolean, val date: Date?,
+    val status: String = "active"
 )
 private data class ManagedMovement(
     val id: String, val employee: String, val type: String, val amount: Double,
@@ -60,7 +61,7 @@ private fun mgMovementName(t: String, direction: String? = null) = when {
 }
 
 @Composable
-internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>?, reviewOnly: Boolean, onBack: () -> Unit) {
+internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>?, reviewOnly: Boolean, onBack: () -> Unit, historyMode: Boolean = false) {
     var expenses by remember { mutableStateOf<List<ManagedExpense>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -71,13 +72,14 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
         val listener = FirebaseFirestore.getInstance().collection("expenses").addSnapshotListener { snap, e ->
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل المصروفات"; loading = false }
             else if (snap != null) {
-                expenses = snap.documents.filter { it.getString("status") == "active" &&
+                expenses = snap.documents.filter { (historyMode || it.getString("status") == "active") &&
                     (allowedEmployees == null || it.getString("employeeName") in allowedEmployees) }
                     .map { d -> ManagedExpense(d.id, d.getString("employeeName").orEmpty(),
                         d.getString("recordedBy") ?: d.getString("createdBy") ?: d.getString("employeeName").orEmpty(),
                         d.getString("description").orEmpty(), (d.get("amount") as? Number)?.toDouble() ?: 0.0,
                         d.getString("category").orEmpty().ifBlank { "أخرى" },
-                        d.getBoolean("needsManagerReview") == true || d.getString("reviewStatus") == "pending", mgDate(d)) }
+                        d.getBoolean("needsManagerReview") == true || d.getString("reviewStatus") == "pending", mgDate(d),
+                        d.getString("status").orEmpty()) }
                     .sortedByDescending { it.date ?: Date(0) }
                 loading = false; error = null
             }
@@ -87,7 +89,8 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
     val employees = listOf("الكل") + expenses.map { it.employee }.distinct().sorted()
     val result = expenses.filter { item ->
         (employee == "الكل" || item.employee == employee) && (!onlyReview || item.review) &&
-            listOf(item.employee, item.recorder, item.description, item.category, mgMoney(item.amount))
+            listOf(item.employee, item.recorder, item.description, item.category, mgMoney(item.amount),
+                mgDateLabel(item.date), item.status)
                 .joinToString(" ").contains(search.trim(), true)
     }
     Surface(Modifier.fillMaxSize(), color = MgBg) {
@@ -96,7 +99,8 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
                 TextButton(onClick = onBack) { Text("رجوع", color = MgGreen) }
                 Text(title, color = MgDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
-            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("بحث بالموظف أو البيان أو المبلغ") })
+            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(if (historyMode) "ابحث باسم المصروف أو الوصف أو المبلغ أو التاريخ" else "بحث بالموظف أو البيان أو المبلغ") })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onlyReview = false }) { Text(if (!onlyReview) "✓ الكل" else "الكل", color = MgGreen) }
                 TextButton(onClick = { onlyReview = true }) { Text(if (onlyReview) "✓ تحتاج مراجعة" else "تحتاج مراجعة", color = Color(0xFF9A6718)) }
@@ -125,7 +129,10 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
                                     Text(item.category, color = MgMuted, fontSize = 11.sp)
                                     if (item.review) Text("تحتاج مراجعة", color = Color(0xFF9A6718), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text("سجله: " + item.recorder + "  •  " + mgDateLabel(item.date), color = MgMuted, fontSize = 10.sp)
+                                Text("التاريخ: " + mgDateLabel(item.date), color = MgMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("سجله: " + item.recorder + "  •  " + item.category +
+                                    if (historyMode) "  •  " + (if (item.status == "settled") "تمت التسوية" else "نشط") else "",
+                                    color = MgMuted, fontSize = 10.sp)
                             }
                         }
                     }
