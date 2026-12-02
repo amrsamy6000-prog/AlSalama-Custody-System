@@ -354,23 +354,36 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
 
 private data class ExpenseCategoryTotal(val name: String, val icon: String, val amount: Double)
 
+private val ApprovedExpenseCategories = listOf(
+    "مأكولات ومشروبات",
+    "مواصلات وانتقالات",
+    "وقود",
+    "صيانة سيارات",
+    "مستلزمات إنتاج",
+    "خامات",
+    "تشغيل ومصنعية",
+    "كارتات ورسوم عبور",
+    "نقل وشحن",
+    "أخرى"
+)
+
 private fun statisticsCategoryName(raw: String): String = when (raw.trim()) {
+    "مستلزمات انتاج", "مستلزمات ورشة", "أدوات وسلامة ومستلزمات عامة" -> "مستلزمات إنتاج"
     "صيانة ومصنعية" -> "صيانة سيارات"
-    "خامات وقطع غيار ومستلزمات تشغيل", "أدوات وسلامة ومستلزمات عامة" -> "مستلزمات ورشة"
-    else -> raw.trim().ifBlank { "أخرى" }
+    "خامات وقطع غيار ومستلزمات تشغيل" -> "خامات"
+    "إكراميات" -> "أخرى"
+    else -> raw.trim().takeIf { it in ApprovedExpenseCategories } ?: "أخرى"
 }
 
 private fun statisticsCategoryIcon(category: String): String = when (category) {
     "وقود" -> "⛽"
     "مأكولات ومشروبات" -> "🥪"
     "خامات" -> "🧱"
-    "مستلزمات انتاج", "مستلزمات إنتاج" -> "⚙️"
-    "مستلزمات ورشة" -> "🛠️"
+    "مستلزمات إنتاج" -> "⚙️"
     "تشغيل ومصنعية" -> "🔧"
     "مواصلات وانتقالات", "نقل وشحن" -> "🚚"
     "صيانة سيارات" -> "🚗"
     "كارتات ورسوم عبور" -> "🛣️"
-    "إكراميات" -> "💵"
     else -> "📌"
 }
 
@@ -483,16 +496,41 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             if (!loading && totals.isEmpty() && error == null) {
                 Text("لا توجد مصروفات مسجلة خلال هذا الشهر.", color = FinanceMuted, fontSize = 13.sp)
             }
-            totals.forEach { item ->
-                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(13.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.icon, fontSize = 24.sp)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(item.name, color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("إجمالي الشهر", color = FinanceMuted, fontSize = 10.sp)
+            totals.chunked(3).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    rowItems.forEach { item ->
+                        Card(
+                            Modifier.weight(1f).padding(bottom = 8.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(item.icon, fontSize = 21.sp)
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    item.name,
+                                    color = FinanceDark,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    minLines = 2
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    statisticsMoney(item.amount) + " ج",
+                                    color = FinanceGreen,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
-                        Text("${statisticsMoney(item.amount)} ج", color = FinanceGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                     }
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             Spacer(Modifier.height(12.dp))
