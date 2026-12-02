@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -411,21 +412,56 @@ private fun statisticsMonthLabel(nowMillis: Long): String =
 private fun statisticsMoney(value: Double): String =
     java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(value)
 
+private fun statisticsMonthBounds(year: Int, month: Int): Pair<Long, Long> {
+    val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo")).apply {
+        clear()
+        set(java.util.Calendar.YEAR, year)
+        set(java.util.Calendar.MONTH, month - 1)
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+    }
+    val start = calendar.timeInMillis
+    calendar.add(java.util.Calendar.MONTH, 1)
+    return start to calendar.timeInMillis
+}
+
+private fun statisticsMonthLabel(year: Int, month: Int): String {
+    val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo")).apply {
+        clear()
+        set(java.util.Calendar.YEAR, year)
+        set(java.util.Calendar.MONTH, month - 1)
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+    }
+    return java.text.SimpleDateFormat("MMMM", java.util.Locale("ar", "EG")).apply {
+        timeZone = java.util.TimeZone.getTimeZone("Africa/Cairo")
+    }.format(calendar.time)
+}
+
 @Composable
 internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
     var expenseRows by remember { mutableStateOf<List<Pair<String, Pair<Double, Pair<String, Date?>>>>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var monthStartMillis by remember { mutableStateOf(statisticsMonthBounds().first) }
+    val cairoCalendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo"))
+    var selectedYear by remember { mutableStateOf(cairoCalendar.get(java.util.Calendar.YEAR)) }
+    var selectedMonth by remember { mutableStateOf(cairoCalendar.get(java.util.Calendar.MONTH) + 1) }
+    var showMonthPicker by remember { mutableStateOf(false) }
+    var yearInput by remember { mutableStateOf(selectedYear.toString()) }
 
-    // Recalculate at Cairo midnight on the first day of every month, even if this screen stays open.
+    // Keep the current month and year synchronized when the calendar rolls over.
     LaunchedEffect(Unit) {
         while (true) {
             val now = System.currentTimeMillis()
-            val bounds = statisticsMonthBounds(now)
-            monthStartMillis = bounds.first
-            delay((bounds.second - now).coerceAtLeast(1000L))
-            monthStartMillis = statisticsMonthBounds().first
+            val bounds = statisticsMonthBounds(
+                java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo")).apply { timeInMillis = now }.get(java.util.Calendar.YEAR),
+                java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo")).apply { timeInMillis = now }.get(java.util.Calendar.MONTH) + 1
+            )
+            val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo")).apply { timeInMillis = now }
+            val nextMonth = bounds.second
+            delay((nextMonth - now).coerceAtLeast(1000L))
+            val current = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo"))
+            selectedYear = current.get(java.util.Calendar.YEAR)
+            selectedMonth = current.get(java.util.Calendar.MONTH) + 1
+            yearInput = selectedYear.toString()
         }
     }
 
@@ -454,11 +490,11 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
         onDispose { expenseListener.remove() }
     }
 
-    // Statistics are monthly totals and deliberately ignore custody-period closures/settlements.
+    val bounds = statisticsMonthBounds(selectedYear, selectedMonth)
     val totals = expenseRows
         .filter { (_, amountAndDetails) ->
             val date = amountAndDetails.second.second
-            date != null && date.time >= monthStartMillis
+            date != null && date.time >= bounds.first && date.time < bounds.second
         }
         .groupBy { statisticsCategoryName(it.first) }
         .map { (category, rows) ->
@@ -477,13 +513,21 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text("الإحصائيات", color = FinanceDark, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text("إجمالي المصروفات حسب التصنيف", color = FinanceMuted, fontSize = 13.sp)
-            Text(statisticsMonthLabel(monthStartMillis), color = FinanceGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(15.dp))
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = FinanceDark)) {
+            Card(
+                Modifier.fillMaxWidth().clickable {
+                    yearInput = selectedYear.toString()
+                    showMonthPicker = true
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = FinanceDark)
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("إجمالي مصروفات الشهر", color = Color(0xFFD7E9E0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("إجمالي مصروفات شهر ${statisticsMonthLabel(selectedYear, selectedMonth)}", color = Color(0xFFD7E9E0), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
                     Text("${statisticsMoney(grandTotal)} جنيه", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("اضغط لاختيار شهر وسنة أخرى  •  ${selectedYear}", color = Color(0xFFD7E9E0), fontSize = 11.sp)
                 }
             }
             if (loading) {
@@ -498,44 +542,106 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             if (!loading && totals.isEmpty() && error == null) {
                 Text("لا توجد مصروفات مسجلة خلال هذا الشهر.", color = FinanceMuted, fontSize = 13.sp)
             }
-            totals.chunked(3).forEach { rowItems ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            totals.chunked(2).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { item ->
                         Card(
-                            Modifier.weight(1f).padding(bottom = 8.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            Modifier.weight(1f).padding(bottom = 9.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 12.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 15.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(item.icon, fontSize = 21.sp)
-                                Spacer(Modifier.height(5.dp))
+                                Text(item.icon, fontSize = 34.sp)
+                                Spacer(Modifier.height(7.dp))
                                 Text(
                                     item.name,
                                     color = FinanceDark,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     textAlign = TextAlign.Center,
                                     minLines = 2
                                 )
-                                Spacer(Modifier.height(5.dp))
+                                Spacer(Modifier.height(7.dp))
                                 Text(
-                                    statisticsMoney(item.amount) + " ج",
+                                    statisticsMoney(item.amount) + " جنيه",
                                     color = FinanceGreen,
-                                    fontSize = 13.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     textAlign = TextAlign.Center
                                 )
                             }
                         }
                     }
-                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(12.dp))
         }
+    }
+
+    if (showMonthPicker) {
+        AlertDialog(
+            onDismissRequest = { showMonthPicker = false },
+            title = {
+                Text("اختيار الشهر", color = FinanceDark, fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                Column {
+                    Text("السنة", color = FinanceMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(7.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            selectedYear = (selectedYear - 1).coerceAtLeast(2000)
+                            yearInput = selectedYear.toString()
+                        }) { Text("−", fontSize = 23.sp, color = FinanceGreen) }
+                        Text(selectedYear.toString(), color = FinanceDark, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        TextButton(onClick = {
+                            selectedYear = (selectedYear + 1).coerceAtMost(2100)
+                            yearInput = selectedYear.toString()
+                        }) { Text("+", fontSize = 23.sp, color = FinanceGreen) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("رقم الشهر", color = FinanceMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    (1..12).chunked(3).forEach { monthRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            monthRow.forEach { monthNumber ->
+                                val selected = selectedMonth == monthNumber
+                                Button(
+                                    onClick = {
+                                        selectedMonth = monthNumber
+                                        showMonthPicker = false
+                                    },
+                                    modifier = Modifier.weight(1f).height(45.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selected) FinanceDark else Color(0xFFE6F1EC),
+                                        contentColor = if (selected) Color.White else FinanceDark
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(monthNumber.toString(), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(7.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMonthPicker = false }) {
+                    Text("إغلاق", color = FinanceGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
