@@ -296,10 +296,10 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             openedSection != null && returnToAdminTools -> { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
             openedSection != null && returnToFinancialActions -> { openedSection = null; showFinancialActions = true }
             showFinancialActions -> { showFinancialActions = false; returnToFinancialActions = false }
-            openedSection != null -> openedSection = null
             selectedPerson != null -> {
                 selectedPerson = null
             }
+            openedSection != null -> openedSection = null
             professionalMode -> professionalMode = false
         }
     }
