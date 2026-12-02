@@ -31,7 +31,6 @@ private val AdvGold=Color(0xFF9A6A18)
 private val AdvBg=Color(0xFFF2F6F4)
 private fun advMonth()=SimpleDateFormat("yyyy-MM",Locale.US).format(Date())
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
-private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
 private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double)
 
