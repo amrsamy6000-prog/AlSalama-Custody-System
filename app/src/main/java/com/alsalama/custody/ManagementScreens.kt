@@ -61,13 +61,21 @@ private fun mgMovementName(t: String, direction: String? = null) = when {
 }
 
 @Composable
-internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>?, reviewOnly: Boolean, onBack: () -> Unit, historyMode: Boolean = false) {
+internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>?, reviewOnly: Boolean, onBack: () -> Unit, historyMode: Boolean = false, canReview: Boolean = false) {
     var expenses by remember { mutableStateOf<List<ManagedExpense>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var onlyReview by remember { mutableStateOf(reviewOnly) }
     var employee by remember { mutableStateOf("الكل") }
+    var expandedReviewId by remember { mutableStateOf<String?>(null) }
+    var selectedReviewCategory by remember { mutableStateOf("أخرى") }
+    var savingReview by remember { mutableStateOf(false) }
+    var reviewMessage by remember { mutableStateOf<String?>(null) }
+    val reviewCategories = listOf(
+        "مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات",
+        "مستلزمات إنتاج", "خامات", "تشغيل ومصنعية", "كارتات ورسوم عبور", "نقل وشحن", "أخرى"
+    )
     DisposableEffect(allowedEmployees) {
         val listener = FirebaseFirestore.getInstance().collection("expenses").addSnapshotListener { snap, e ->
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل المصروفات"; loading = false }
@@ -111,6 +119,7 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
                 } }
             }
             Text("النتائج: " + result.size + "   •   تحتاج مراجعة: " + expenses.count { it.review }, color = MgMuted, fontSize = 11.sp)
+            if (reviewMessage != null) Text(reviewMessage.orEmpty(), color = MgGreen, fontSize = 12.sp)
             if (onlyReview) Text("مراجعة إدارية للقيود غير المصنفة. القيد الأصلي محفوظ ولا يتم تعديله أو حذفه.", color = Color(0xFF8A641F), fontSize = 11.sp)
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MgGreen) }
@@ -133,6 +142,58 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
                                 Text("سجله: " + item.recorder + "  •  " + item.category +
                                     if (historyMode) "  •  " + (if (item.status == "settled") "تمت التسوية" else "نشط") else "",
                                     color = MgMuted, fontSize = 10.sp)
+                                if (item.review && canReview) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Box {
+                                        OutlinedButton(onClick = {
+                                            expandedReviewId = item.id
+                                            selectedReviewCategory = item.category.takeIf { it in reviewCategories } ?: "أخرى"
+                                        }, modifier = Modifier.fillMaxWidth()) {
+                                            Text("اختيار التصنيف: " + selectedReviewCategory)
+                                        }
+                                        DropdownMenu(
+                                            expanded = expandedReviewId == item.id,
+                                            onDismissRequest = { expandedReviewId = null }
+                                        ) {
+                                            reviewCategories.forEach { category ->
+                                                DropdownMenuItem(
+                                                    text = { Text(category) },
+                                                    onClick = {
+                                                        selectedReviewCategory = category
+                                                        expandedReviewId = null
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            savingReview = true
+                                            reviewMessage = null
+                                            FirebaseFirestore.getInstance().collection("expenses").document(item.id)
+                                                .update(
+                                                    mapOf(
+                                                        "category" to selectedReviewCategory,
+                                                        "needsManagerReview" to false,
+                                                        "reviewStatus" to "reviewed"
+                                                    )
+                                                )
+                                                .addOnSuccessListener {
+                                                    savingReview = false
+                                                    reviewMessage = "تم اعتماد التصنيف وتحديث المصروف."
+                                                }
+                                                .addOnFailureListener { failure ->
+                                                    savingReview = false
+                                                    reviewMessage = "تعذر اعتماد التصنيف: " + (failure.localizedMessage ?: "راجع صلاحيات Firestore")
+                                                }
+                                        },
+                                        enabled = !savingReview && selectedReviewCategory in reviewCategories,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MgGreen)
+                                    ) {
+                                        Text(if (savingReview) "جارٍ الاعتماد..." else "اعتماد التصنيف")
+                                    }
+                                }
                             }
                         }
                     }
