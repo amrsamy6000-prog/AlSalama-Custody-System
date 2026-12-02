@@ -530,7 +530,8 @@ internal fun AdminToolsScreen(
     onReview: () -> Unit,
     onNotifications: () -> Unit,
     onAppInfo: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    showReview: Boolean = true
 ) {
     Surface(Modifier.fillMaxSize(), color = MgBg) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
@@ -539,7 +540,7 @@ internal fun AdminToolsScreen(
             Text("التقارير والمراجعة ومتابعة الحركات", color = MgMuted, fontSize = 12.sp)
             Spacer(Modifier.height(16.dp))
             AdminToolRow("التقارير المالية", "بحث وتصفية وتصدير PDF وExcel", onReports)
-            AdminToolRow("مراجعة المصروفات غير المصنفة", "عرض القيود التي تحتاج مراجعة", onReview)
+            if (showReview) AdminToolRow("مراجعة المصروفات غير المصنفة", "عرض القيود التي تحتاج مراجعة", onReview)
             AdminToolRow("الإشعارات وسجل الحركة", "آخر المصروفات والتمويلات والتسويات", onNotifications)
             AdminToolRow("معلومات التطبيق", "بيانات الحساب وآلية حفظ السجل", onAppInfo)
         }
