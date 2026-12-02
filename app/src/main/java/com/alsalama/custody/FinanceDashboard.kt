@@ -52,7 +52,7 @@ import java.util.UUID
 private val FinanceGreen = Color(0xFF176B55)
 private val FinanceDark = Color(0xFF153F35)
 private val FinanceMuted = Color(0xFF718079)
-private val FinancePeople = listOf("عمرو", "عبدالله", "أحمد حسن", "أحمد حمدي")
+private val FinancePeople = listOf("عمرو", "عبدالله", "أحمد حسن", "أحمد حمدي", "أحمد ياسر", "محمد السيد")
 
 private data class FinanceExpense(val id: String, val employeeName: String, val amount: Double, val date: Date?)
 private data class CustodyMovement(
