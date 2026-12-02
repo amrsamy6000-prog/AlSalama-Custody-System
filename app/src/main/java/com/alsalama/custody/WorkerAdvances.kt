@@ -31,7 +31,7 @@ private val AdvGold=Color(0xFF9A6A18)
 private val AdvBg=Color(0xFFF2F6F4)
 private fun advMonth()=SimpleDateFormat("yyyy-MM",Locale.US).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
-private data class AdvRow(val id:String,val worker:String,val amount:Double)
+private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double)
 
 @Composable
 internal fun WorkerAdvanceEntryScreen(custodyHolder:String,createdBy:String,onBack:()->Unit,onSaved:()->Unit){
@@ -58,25 +58,263 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder:String,createdBy:String,onBa
  }}
 }
 
+private fun advHolderLabel(raw: String): String = when (raw.trim()) {
+    "عمرو سامي", "عمرو" -> "عمرو"
+    "عبدالله ممدوح", "عبدالله" -> "عبدالله"
+    else -> raw.trim().ifBlank { "غير محدد" }
+}
+
 @Composable
-internal fun WorkerAdvancesManagementScreen(createdBy:String,onBack:()->Unit){
- val db=remember{FirebaseFirestore.getInstance()};var rows by remember{mutableStateOf<List<AdvRow>>(emptyList())};var archives by remember{mutableStateOf<List<Map<String,Any>>>(emptyList())};var loading by remember{mutableStateOf(true)};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)};var clearConfirm by remember{mutableStateOf(false)};var undoConfirm by remember{mutableStateOf(false)}
- DisposableEffect(Unit){
-  val a=db.collection("worker_advances").addSnapshotListener{s,e->if(e!=null){error=e.localizedMessage;loading=false}else if(s!=null){rows=s.documents.filter{it.getString("monthKey")==advMonth()&&it.getString("status")=="active"&&it.getBoolean("cleared")!=true}.map{AdvRow(it.id,it.getString("workerName").orEmpty(),(it.get("amount") as? Number)?.toDouble()?:0.0)};loading=false}}
-  val b=db.collection("worker_advance_archives").addSnapshotListener{s,e->if(e==null&&s!=null)archives=s.documents.map{mapOf("id" to it.id,"ids" to (it.get("advanceIds") as? List<*>)?.filterIsInstance<String>().orEmpty(),"total" to ((it.get("total") as? Number)?.toDouble()?:0.0),"count" to ((it.get("count") as? Number)?.toInt()?:0),"date" to (it.getTimestamp("createdAt")?.toDate()?:it.getDate("createdAtLocal")?:Date(0)),"undone" to (it.getBoolean("undone")==true))}.sortedByDescending{(it["date"] as Date).time}}
-  onDispose{a.remove();b.remove()}
- }
- val total=rows.sumOf{it.amount};val grouped=rows.groupBy{it.worker}.mapValues{it.value.sumOf{r->r.amount}};val latest=archives.firstOrNull{it["undone"]!=true}
- fun clearAll(){if(rows.isEmpty()||rows.size>450||busy)return;busy=true;val id=UUID.randomUUID().toString();val batch=db.batch();batch.set(db.collection("worker_advance_archives").document(id),mapOf("advanceIds" to rows.map{it.id},"total" to total,"count" to rows.size,"createdBy" to createdBy,"createdAt" to FieldValue.serverTimestamp(),"createdAtLocal" to Date(),"undone" to false));rows.forEach{batch.update(db.collection("worker_advances").document(it.id),mapOf("cleared" to true,"archiveId" to id,"clearedAt" to FieldValue.serverTimestamp()))};batch.commit().addOnSuccessListener{busy=false;clearConfirm=false}.addOnFailureListener{e->busy=false;error=e.localizedMessage}}
- fun undo(){val ar=latest?:return;val ids=ar["ids"] as List<String>;if(ids.size>450||busy)return;busy=true;val batch=db.batch();ids.forEach{batch.update(db.collection("worker_advances").document(it),mapOf("cleared" to false,"archiveId" to FieldValue.delete()))};batch.update(db.collection("worker_advance_archives").document(ar["id"] as String),mapOf("undone" to true,"undoneBy" to createdBy,"undoneAt" to FieldValue.serverTimestamp()));batch.commit().addOnSuccessListener{busy=false;undoConfirm=false}.addOnFailureListener{e->busy=false;error=e.localizedMessage}}
- Surface(Modifier.fillMaxSize(),color=AdvBg){Column(Modifier.fillMaxSize().padding(16.dp)){
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick=onBack){Text("رجوع",color=AdvGreen)};Text("سلف العمال",color=AdvDark,fontSize=22.sp,fontWeight=FontWeight.Bold)}
-  Text("كشف الشهر الحالي • "+advMonth(),color=Color.Gray,fontSize=12.sp)
-  Card(Modifier.fillMaxWidth().padding(vertical=10.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(14.dp)){Text("إجمالي السلف",color=Color.Gray);Text(advMoney(total)+" جنيه",color=AdvGold,fontSize=25.sp,fontWeight=FontWeight.ExtraBold);Text("عدد العمال: "+grouped.size,color=AdvDark)}}
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={clearConfirm=true},enabled=rows.isNotEmpty()&&!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB83232))){Text("تصفية جميع السلف")};OutlinedButton(onClick={undoConfirm=true},enabled=latest!=null&&!busy,modifier=Modifier.weight(1f)){Text("استرجاع آخر تصفية")}}
-  if(error!=null)Text(error!!,color=Color.Red,fontSize=12.sp);Text("كشف كل عامل",color=AdvDark,fontWeight=FontWeight.Bold)
-  when{loading->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()};rows.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text("لا توجد سلف مسجلة في الكشف الحالي",color=Color.Gray)};else->LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){items(grouped.toList()){entry->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(entry.first,color=AdvDark,fontWeight=FontWeight.Bold);Text(advMoney(entry.second)+" ج",color=AdvGold,fontWeight=FontWeight.ExtraBold)}}}}}
- }}
- if(clearConfirm)AlertDialog(onDismissRequest={clearConfirm=false},title={Text("تأكيد تصفية جميع السلف")},text={Text("سيتم حفظ "+rows.size+" سلفة بإجمالي "+advMoney(total)+" جنيه. المصروفات لن تُحذف.")},confirmButton={TextButton(onClick={clearAll()}){Text("تأكيد")}},dismissButton={TextButton(onClick={clearConfirm=false}){Text("إلغاء")}})
- if(undoConfirm)AlertDialog(onDismissRequest={undoConfirm=false},title={Text("استرجاع آخر تصفية")},text={Text("سيتم إعادة جميع سلف آخر كشف إلى الكشف الحالي.")},confirmButton={TextButton(onClick={undo()}){Text("استرجاع")}},dismissButton={TextButton(onClick={undoConfirm=false}){Text("إلغاء")}})
+internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
+    var rows by remember { mutableStateOf<List<AdvRow>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var clearConfirm by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val registration = db.collection("worker_advances").addSnapshotListener { snapshot, e ->
+            if (e != null) {
+                error = e.localizedMessage ?: "تعذر تحميل كشف السلف"
+                loading = false
+            } else if (snapshot != null) {
+                rows = snapshot.documents
+                    .filter {
+                        it.getString("monthKey") == advMonth() &&
+                            it.getString("status") == "active" &&
+                            it.getBoolean("cleared") != true
+                    }
+                    .map {
+                        AdvRow(
+                            it.id,
+                            it.getString("workerName").orEmpty(),
+                            it.getString("custodyHolder") ?: it.getString("createdBy").orEmpty(),
+                            (it.get("amount") as? Number)?.toDouble() ?: 0.0
+                        )
+                    }
+                    .sortedBy { it.worker }
+                error = null
+                loading = false
+            }
+        }
+        onDispose { registration.remove() }
+    }
+
+    val total = rows.sumOf { it.amount }
+    val summaries = workers.map { worker ->
+        val workerRows = rows.filter { it.worker == worker }
+        val byHolder = workerRows
+            .groupBy { advHolderLabel(it.holder) }
+            .map { (holder, entries) -> holder to entries.sumOf { it.amount } }
+            .sortedBy { if (it.first == "عمرو") 0 else if (it.first == "عبدالله") 1 else 2 }
+        Triple(worker, workerRows.sumOf { it.amount }, byHolder)
+    }
+
+    fun clearAll() {
+        if (rows.isEmpty() || rows.size > 450 || busy) return
+        busy = true
+        val archiveId = UUID.randomUUID().toString()
+        val batch = db.batch()
+        batch.set(
+            db.collection("worker_advance_archives").document(archiveId),
+            mapOf(
+                "advanceIds" to rows.map { it.id },
+                "total" to total,
+                "count" to rows.size,
+                "createdBy" to createdBy,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "createdAtLocal" to Date(),
+                "undone" to false
+            )
+        )
+        rows.forEach { row ->
+            batch.update(
+                db.collection("worker_advances").document(row.id),
+                mapOf(
+                    "cleared" to true,
+                    "archiveId" to archiveId,
+                    "clearedAt" to FieldValue.serverTimestamp()
+                )
+            )
+        }
+        batch.commit()
+            .addOnSuccessListener {
+                busy = false
+                clearConfirm = false
+            }
+            .addOnFailureListener { e ->
+                busy = false
+                error = "تعذر تصفية السلف: " + (e.localizedMessage ?: "راجع الاتصال")
+            }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = AdvBg) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen, fontWeight = FontWeight.Bold) }
+                Text("سلف العمال", color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text(
+                "كشف الشهر الحالي  •  ${advMonth()}",
+                color = Color(0xFF718079),
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(12.dp))
+
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = AdvDark),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("إجمالي السلف الحالية", color = Color(0xFFD8E9E1), fontSize = 13.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            advMoney(total) + " جنيه",
+                            color = Color.White,
+                            fontSize = 27.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("عدد السلف", color = Color(0xFFD8E9E1), fontSize = 12.sp)
+                        Text(rows.size.toString(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("كشف كل عامل", color = AdvDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                "إجمالي كل عامل وتفصيل المبلغ حسب الشخص الذي سجّل السلفة",
+                color = Color(0xFF718079),
+                fontSize = 11.sp
+            )
+            if (error != null) {
+                Spacer(Modifier.height(7.dp))
+                Text(error.orEmpty(), color = Color(0xFFB42318), fontSize = 12.sp)
+            }
+
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                if (loading) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AdvGreen)
+                        }
+                    }
+                } else {
+                    items(summaries) { summary ->
+                        val worker = summary.first
+                        val workerTotal = summary.second
+                        val sources = summary.third
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(worker, color = AdvDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(
+                                        advMoney(workerTotal) + " جنيه",
+                                        color = if (workerTotal > 0) AdvGold else Color(0xFF718079),
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                                Spacer(Modifier.height(7.dp))
+                                if (sources.isEmpty()) {
+                                    Text("لا توجد سلف مسجلة هذا الشهر", color = Color(0xFF89958F), fontSize = 11.sp)
+                                } else {
+                                    Text("تفصيل المبلغ", color = Color(0xFF718079), fontSize = 10.sp)
+                                    Spacer(Modifier.height(4.dp))
+                                    sources.forEach { source ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(source.first, color = AdvDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                advMoney(source.second) + " جنيه",
+                                                color = AdvGreen,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // This action deliberately stays after the final worker card.
+                item {
+                    Spacer(Modifier.height(2.dp))
+                    Button(
+                        onClick = { clearConfirm = true },
+                        enabled = !loading && rows.isNotEmpty() && !busy && rows.size <= 450,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFB83232),
+                            disabledContainerColor = Color(0xFFE5E7EB)
+                        )
+                    ) {
+                        Text("✓   تصفية جميع السلف", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "التصفية تحفظ الكشف في الأرشيف ولا تحذف المصروفات المسجلة",
+                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
+                        color = Color(0xFF718079),
+                        fontSize = 10.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+
+    if (clearConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) clearConfirm = false },
+            title = { Text("تأكيد تصفية جميع السلف", color = AdvDark, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    "هيتم حفظ ${rows.size} سلفة بإجمالي ${advMoney(total)} جنيه في الأرشيف، من غير حذف المصروفات.",
+                    color = AdvDark
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { clearAll() }, enabled = !busy) {
+                    Text(if (busy) "جارٍ الحفظ..." else "تأكيد التصفية", color = Color(0xFFB83232), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearConfirm = false }, enabled = !busy) {
+                    Text("إلغاء", color = AdvGreen)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
 }
