@@ -1,6 +1,7 @@
 name: Android Debug Build
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - setup/android-app-foundation
