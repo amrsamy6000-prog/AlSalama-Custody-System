@@ -1,6 +1,11 @@
 name: Build AlSalama Android APK
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-android-manual.yml"
   workflow_dispatch:
     inputs:
       branch:
@@ -13,17 +18,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: alsalama-android-manual
+  group: alsalama-android-build
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out selected branch
+      - name: Check out development branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.branch }}
+          ref: ${{ inputs.branch || 'features/financial-reports' }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
