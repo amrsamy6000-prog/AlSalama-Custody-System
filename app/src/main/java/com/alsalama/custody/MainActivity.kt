@@ -1044,32 +1044,6 @@ private fun ExpenseEntryCard(
         }
     }
 
-    if (showNoOpenCustodyDialog) {
-        AlertDialog(
-            onDismissRequest = { showNoOpenCustodyDialog = false },
-            title = {
-                Text(
-                    "لا توجد عهدة مفتوحة",
-                    color = SalamaDark,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            },
-            text = {
-                Text(
-                    "لا توجد عهدة مفتوحة حاليًا لهذا الموظف.",
-                    color = MutedText,
-                    fontSize = 15.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showNoOpenCustodyDialog = false }) {
-                    Text("حسنًا", color = SalamaGreen, fontWeight = FontWeight.Bold)
-                }
-            },
-            containerColor = Color.White
-        )
-    }
-
     if (showFundingSource) {
         AlertDialog(
             onDismissRequest = { showFundingSource = false },
@@ -1436,6 +1410,33 @@ private fun PersonExpensesScreen(
             }
         }
     }
+
+    if (showNoOpenCustodyDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoOpenCustodyDialog = false },
+            title = {
+                Text(
+                    "لا توجد عهدة مفتوحة",
+                    color = SalamaDark,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Text(
+                    "لا توجد عهدة مفتوحة حاليًا لهذا الموظف.",
+                    color = MutedText,
+                    fontSize = 15.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showNoOpenCustodyDialog = false }) {
+                    Text("حسنًا", color = SalamaGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
 }
 
 @Composable
