@@ -117,15 +117,14 @@ private data class LoginAccount(
 // رمز الدخول يحدد واجهة الموظف فقط.
 private val loginAccounts = listOf(
     LoginAccount("", "عمرو سامي", "مدير التطبيق", listOf(
-        "إدارة المستخدمين والصلاحيات", "جميع العهد والمصروفات",
-        "التقارير والإعدادات", "تسجيل مصروفاته الشخصية"
+        "جميع العهد والمصروفات", "مصروفات تحتاج مراجعة", "البحث عن المصروفات"
     )),
     LoginAccount("", "سامي هنداوي", "الإدارة المالية", listOf(
         "لوحة متابعة العهد الأربعة", "تمويل العهد",
         "الإجماليات والأرصدة والتقارير"
     )),
     LoginAccount("", "عبدالله", "مسؤول العمليات", listOf(
-        "تسجيل مصروفاته الشخصية", "الاطلاع على جميع العهد والمصروفات"
+        "جميع العهد والمصروفات", "مصروفات تحتاج مراجعة", "البحث عن المصروفات"
     )),
     LoginAccount("", "أحمد حمدي", "موظف", listOf(
         "تسجيل مصروفاته الشخصية", "الاطلاع على بياناته المالية فقط"
@@ -276,8 +275,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
-    val isExpenseUser = account.displayName == "عمرو سامي" ||
-        account.displayName == "عبدالله" || account.displayName == "أحمد حمدي"
+    val isAdminManager = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
+    val isExpenseUser = isAdminManager || account.displayName == "أحمد حمدي"
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
@@ -331,15 +330,38 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     if (openedSection != null) {
         when (openedSection) {
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
+                if (isAdminManager) {
+                    if (selectedPerson != null) {
+                        PersonExpensesScreen(
+                            person = selectedPerson.orEmpty(),
+                            onSettle = { showSettlement = true },
+                            onBack = { selectedPerson = null },
+                            onSignOut = onSignOut
+                        )
+                    } else {
+                        FinanceDashboardScreen(
+                            onOpenPerson = { person -> selectedPerson = person },
+                            onOpenFinancialActions = {},
+                            onSignOut = onSignOut,
+                            headerName = account.displayName
+                        )
+                    }
+                } else {
+                    ManagedExpensesScreen(
+                        title = openedSection.orEmpty(),
+                        allowedEmployees = null,
+                        reviewOnly = false,
+                        onBack = { openedSection = null }
+                    )
+                }
+            "البحث عن المصروفات" ->
                 ManagedExpensesScreen(
-                    title = openedSection.orEmpty(),
+                    title = "البحث عن المصروفات",
                     allowedEmployees = null,
                     reviewOnly = false,
-                    onBack = {
-                    if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
-                    else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
-                })
-            "مراجعة المصروفات غير المصنفة" ->
+                    onBack = { openedSection = null }
+                )
+            "مصروفات تحتاج مراجعة", "مراجعة المصروفات غير المصنفة" ->
                 if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
                     ManagedExpensesScreen(
                         title = openedSection.orEmpty(),
@@ -362,17 +384,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true },
                     historyMode = true
                 )
-            "التقارير والإعدادات" -> AdminToolsScreen(
-                onReports = { returnToAdminTools = true; openedSection = "التقارير" },
-                onReview = { returnToAdminTools = true; openedSection = "مراجعة المصروفات غير المصنفة" },
-                onNotifications = { returnToAdminTools = true; openedSection = null; showNotifications = true },
-                onAppInfo = { returnToAdminTools = true; openedSection = "معلومات التطبيق" },
-                onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true },
-                showReview = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
-            )
-            "التقارير" -> FinancialReportsScreen(onBack = { openedSection = "التقارير والإعدادات"; returnToAdminTools = false })
-            "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
-            "إدارة المستخدمين والصلاحيات" -> EmployeeDirectoryScreen { openedSection = null }
+            "التقارير والإعدادات", "التقارير", "معلومات التطبيق", "إدارة المستخدمين والصلاحيات" ->
+                RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
             "الاطلاع على بياناته المالية فقط" ->
                 PersonExpensesScreen(
                     person = account.displayName,
@@ -492,14 +505,16 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     }
                 }
             }
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { showNotifications = true },
-                shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("🔔", fontSize = 21.sp)
-                    Text("سجل الإشعارات والحركات", modifier = Modifier.weight(1f).padding(horizontal = 12.dp), color = SalamaDark, fontWeight = FontWeight.Bold)
-                    Text("‹", color = SalamaGreen, fontSize = 24.sp)
+            if (!isAdminManager) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { showNotifications = true },
+                    shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("🔔", fontSize = 21.sp)
+                        Text("سجل الإشعارات والحركات", modifier = Modifier.weight(1f).padding(horizontal = 12.dp), color = SalamaDark, fontWeight = FontWeight.Bold)
+                        Text("‹", color = SalamaGreen, fontSize = 24.sp)
+                    }
                 }
             }
             if (isExpenseUser) {
