@@ -75,7 +75,8 @@ private fun financeMoney(value: Double): String =
 internal fun FinanceDashboardScreen(
     onOpenPerson: (String) -> Unit,
     onOpenFinancialActions: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    headerName: String = "سامي"
 ) {
     var expenses by remember { mutableStateOf<List<FinanceExpense>>(emptyList()) }
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
@@ -166,7 +167,7 @@ internal fun FinanceDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("أهلاً يا سامي", color = FinanceDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("أهلاً يا $headerName", color = FinanceDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                     Text("الإدارة المالية", color = FinanceMuted, fontSize = 12.sp)
                 }
                 TextButton(onClick = onSignOut) {
