@@ -331,7 +331,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     if (openedSection != null) {
         when (openedSection) {
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, false, onBack = {
+                ManagedExpensesScreen(
+                    title = openedSection.orEmpty(),
+                    allowedEmployees = null,
+                    reviewOnly = false,
+                    onBack = {
                     if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
                     else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
                 })
