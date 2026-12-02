@@ -31,6 +31,7 @@ private val AdvGold=Color(0xFF9A6A18)
 private val AdvBg=Color(0xFFF2F6F4)
 private fun advMonth()=SimpleDateFormat("yyyy-MM",Locale.US).format(Date())
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
+private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
 private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double)
 
@@ -213,21 +214,20 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("$worker :-", color = AdvDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.width(8.dp))
-                                if (workerTotal <= 0.0) {
-                                    Text("0", color = Color(0xFF718079), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                } else {
-                                    val detail = sources.joinToString(" + ") { source ->
-                                        "${advMoney(source.second)}ج من ${source.first}"
-                                    }
-                                    Text(detail, color = AdvGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            val displayText = if (workerTotal <= 0.0) {
+                                "$worker  0"
+                            } else {
+                                "$worker :- " + sources.joinToString(" + ") { source ->
+                                    "${advMoney(source.second)}ج من ${source.first}"
                                 }
                             }
+                            Text(
+                                displayText,
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+                                color = AdvDark,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
