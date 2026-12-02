@@ -30,6 +30,7 @@ private val AdvDark=Color(0xFF153F35)
 private val AdvGold=Color(0xFF9A6A18)
 private val AdvBg=Color(0xFFF2F6F4)
 private fun advMonth()=SimpleDateFormat("yyyy-MM",Locale.US).format(Date())
+private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
 private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double)
 
@@ -160,11 +161,6 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen, fontWeight = FontWeight.Bold) }
                 Text("سلف العمال", color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text(
-                "كشف الشهر الحالي  •  ${advMonth()}",
-                color = Color(0xFF718079),
-                fontSize = 12.sp
-            )
             Spacer(Modifier.height(12.dp))
 
             Card(
@@ -178,7 +174,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("إجمالي السلف الحالية", color = Color(0xFFD8E9E1), fontSize = 13.sp)
+                        Text("إجمالي السلف الحالية – شهر ${advMonthName()}", color = Color(0xFFD8E9E1), fontSize = 14.sp)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             advMoney(total) + " جنيه",
@@ -187,19 +183,10 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("عدد السلف", color = Color(0xFFD8E9E1), fontSize = 12.sp)
-                        Text(rows.size.toString(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    }
+
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("كشف كل عامل", color = AdvDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-            Text(
-                "إجمالي كل عامل وتفصيل المبلغ حسب الشخص الذي سجّل السلفة",
-                color = Color(0xFF718079),
-                fontSize = 11.sp
-            )
             if (error != null) {
                 Spacer(Modifier.height(7.dp))
                 Text(error.orEmpty(), color = Color(0xFFB42318), fontSize = 12.sp)
@@ -226,41 +213,19 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(worker, color = AdvDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(
-                                        advMoney(workerTotal) + " جنيه",
-                                        color = if (workerTotal > 0) AdvGold else Color(0xFF718079),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                                Spacer(Modifier.height(7.dp))
-                                if (sources.isEmpty()) {
-                                    Text("لا توجد سلف مسجلة هذا الشهر", color = Color(0xFF89958F), fontSize = 11.sp)
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("$worker :-", color = AdvDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.width(8.dp))
+                                if (workerTotal <= 0.0) {
+                                    Text("0", color = Color(0xFF718079), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 } else {
-                                    Text("تفصيل المبلغ", color = Color(0xFF718079), fontSize = 10.sp)
-                                    Spacer(Modifier.height(4.dp))
-                                    sources.forEach { source ->
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(source.first, color = AdvDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                            Text(
-                                                advMoney(source.second) + " جنيه",
-                                                color = AdvGreen,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
+                                    val detail = sources.joinToString(" + ") { source ->
+                                        "${advMoney(source.second)}ج من ${source.first}"
                                     }
+                                    Text(detail, color = AdvGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
