@@ -24,6 +24,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +44,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -77,6 +82,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,15 +117,14 @@ private data class LoginAccount(
 // رمز الدخول يحدد واجهة الموظف فقط.
 private val loginAccounts = listOf(
     LoginAccount("", "عمرو سامي", "مدير التطبيق", listOf(
-        "إدارة المستخدمين والصلاحيات", "جميع العهد والمصروفات",
-        "التقارير والإعدادات", "تسجيل مصروفاته ومصروفات أحمد حسن"
+        "جميع العهد والمصروفات", "مصروفات تحتاج مراجعة", "البحث عن المصروفات"
     )),
     LoginAccount("", "سامي هنداوي", "الإدارة المالية", listOf(
         "لوحة متابعة العهد الأربعة", "تمويل العهد",
         "الإجماليات والأرصدة والتقارير"
     )),
     LoginAccount("", "عبدالله", "مسؤول العمليات", listOf(
-        "تسجيل مصروفاته ومصروفات أحمد حسن", "الاطلاع على جميع العهد والمصروفات"
+        "جميع العهد والمصروفات", "مصروفات تحتاج مراجعة", "البحث عن المصروفات"
     )),
     LoginAccount("", "أحمد حمدي", "موظف", listOf(
         "تسجيل مصروفاته الشخصية", "الاطلاع على بياناته المالية فقط"
@@ -262,51 +267,160 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var showSettlement by remember(account.code) { mutableStateOf(false) }
     var showFunding by remember(account.code) { mutableStateOf(false) }
     var showFinancialActions by remember(account.code) { mutableStateOf(false) }
+    var showStatistics by remember(account.code) { mutableStateOf(false) }
+    var showNotifications by remember(account.code) { mutableStateOf(false) }
+    var showWorkerAdvances by remember(account.code) { mutableStateOf(false) }
+    var showQuickAdvance by remember(account.code) { mutableStateOf(false) }
+    var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
+    var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
-    val isExpenseUser = account.displayName == "عمرو سامي" ||
-        account.displayName == "عبدالله" || account.displayName == "أحمد حمدي"
+    val isAdminManager = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
+    val isExpenseUser = isAdminManager || account.displayName == "أحمد حمدي"
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showQuickAdvance || professionalMode
     ) {
         when {
+            showQuickAdvance -> showQuickAdvance = false
+            showWorkerAdvances -> { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true }
             showSettlement -> showSettlement = false
-            showFunding -> showFunding = false
-            showFinancialActions -> showFinancialActions = false
-            openedSection != null -> openedSection = null
+            showStatistics -> { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true }
+            showNotifications -> {
+                showNotifications = false
+                if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+                else if (returnToFinancialActions) showFinancialActions = true
+            }
+            showFunding -> { showFunding = false; if (returnToFinancialActions) showFinancialActions = true }
+            openedSection != null && returnToAdminTools -> { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+            openedSection != null && returnToFinancialActions -> { openedSection = null; showFinancialActions = true }
+            showFinancialActions -> { showFinancialActions = false; returnToFinancialActions = false }
             selectedPerson != null -> {
                 selectedPerson = null
             }
+            openedSection != null -> openedSection = null
             professionalMode -> professionalMode = false
         }
     }
 
+    if (showQuickAdvance) {
+        WorkerAdvanceEntryScreen(custodyHolder = account.displayName, createdBy = account.displayName, onBack = { showQuickAdvance = false }, onSaved = { showQuickAdvance = false })
+        return
+    }
+    if (showWorkerAdvances) {
+        WorkerAdvancesManagementScreen(createdBy = account.displayName, onBack = { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true })
+        return
+    }
     if (showSettlement) {
-        SimplePlaceholderPage(
-            title = "تصفية عهدة ${selectedPerson.orEmpty()}",
-            description = "هنا هتظهر مراجعة العهدة وإجمالي التمويل والمصروف والمتبقي قبل اعتماد التصفية.",
-            onBack = { showSettlement = false }
-        )
+        CustodySettlementScreen(employee = selectedPerson.orEmpty(), createdBy = account.displayName, onBack = { showSettlement = false })
+        return
+    }
+
+    if (showNotifications) {
+        val allowed = if (account.displayName == "أحمد حمدي") listOf(account.displayName) else null
+        ActivityNotificationsScreen(allowed) {
+            showNotifications = false
+            if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+            else if (returnToFinancialActions) showFinancialActions = true
+        }
         return
     }
 
     if (openedSection != null) {
-        SimplePlaceholderPage(
-            title = openedSection.orEmpty(),
-            description = "هنضيف وظائف القسم وبياناته الفعلية في المرحلة التالية، مع الحفاظ على سهولة الاستخدام.",
-            onBack = { openedSection = null }
-        )
+        when (openedSection) {
+            "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
+                if (isAdminManager) {
+                    if (selectedPerson != null) {
+                        PersonExpensesScreen(
+                            person = selectedPerson.orEmpty(),
+                            onSettle = { showSettlement = true },
+                            onBack = { selectedPerson = null },
+                            onSignOut = onSignOut
+                        )
+                    } else {
+                        FinanceDashboardScreen(
+                            onOpenPerson = { person -> selectedPerson = person },
+                            onOpenFinancialActions = {},
+                            onSignOut = onSignOut,
+                            headerName = account.displayName
+                        )
+                    }
+                } else {
+                    ManagedExpensesScreen(
+                        title = openedSection.orEmpty(),
+                        allowedEmployees = null,
+                        reviewOnly = false,
+                        onBack = { openedSection = null }
+                    )
+                }
+            "البحث عن المصروفات" ->
+                ManagedExpensesScreen(
+                    title = "البحث عن المصروفات",
+                    allowedEmployees = null,
+                    reviewOnly = false,
+                    onBack = { openedSection = null }
+                )
+            "مصروفات تحتاج مراجعة", "مراجعة المصروفات غير المصنفة" ->
+                if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                    ManagedExpensesScreen(
+                        title = openedSection.orEmpty(),
+                        allowedEmployees = null,
+                        reviewOnly = true,
+                        onBack = {
+                            if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+                            else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                        },
+                        canReview = true
+                    )
+                } else {
+                    RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+                }
+            "السجل" ->
+                ManagedExpensesScreen(
+                    title = "سجل المصروفات",
+                    allowedEmployees = null,
+                    reviewOnly = false,
+                    onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true },
+                    historyMode = true
+                )
+            "التقارير والإعدادات", "التقارير", "معلومات التطبيق", "إدارة المستخدمين والصلاحيات" ->
+                RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            "الاطلاع على بياناته المالية فقط" ->
+                PersonExpensesScreen(
+                    person = account.displayName,
+                    onSettle = {},
+                    onBack = { openedSection = null },
+                    onSignOut = onSignOut,
+                    canSettle = false
+                )
+            "تسجيل مصروفاته الشخصية", "تسجيل مصروفاته الشخصية" ->
+                ExpenseQuickEntryScreen(
+                    account = account,
+                    onProfessional = { openedSection = null },
+                    onSignOut = onSignOut,
+                    allowBeneficiarySelection = false,
+                    onQuickAdvance = { showQuickAdvance = true }
+                )
+            else -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+        }
         return
     }
 
     if (isFinance) {
+        if (showStatistics) {
+            ExpenseStatisticsScreen(onBack = { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true })
+            return
+        }
         if (showFinancialActions) {
             FinancialActionsScreen(
-                onFundCustody = { showFinancialActions = false; showFunding = true },
-                onOpenReports = { showFinancialActions = false; openedSection = "التقارير المالية" },
-                onBack = { showFinancialActions = false },
+                onFundCustody = { returnToFinancialActions = true; showFinancialActions = false; showFunding = true },
+                onOpenStatistics = { returnToFinancialActions = true; showFinancialActions = false; showStatistics = true },
+                onOpenNotifications = { returnToFinancialActions = true; showFinancialActions = false; showNotifications = true },
+                onOpenReview = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "مراجعة المصروفات غير المصنفة" },
+                onOpenAllExpenses = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "السجل" },
+                onOpenWorkerAdvances = { returnToFinancialActions = true; showFinancialActions = false; showWorkerAdvances = true },
+                onBack = { showFinancialActions = false; returnToFinancialActions = false },
                 onSignOut = onSignOut
             )
             return
@@ -314,7 +428,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         if (showFunding) {
             FundingEntryScreen(
                 createdBy = account.displayName,
-                onBack = { showFunding = false }
+                onBack = { showFunding = false; if (returnToFinancialActions) showFinancialActions = true }
             )
             return
         }
@@ -341,7 +455,9 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         ExpenseQuickEntryScreen(
             account = account,
             onProfessional = { professionalMode = true },
-            onSignOut = onSignOut
+            allowBeneficiarySelection = false,
+            onSignOut = onSignOut,
+            onQuickAdvance = { showQuickAdvance = true }
         )
         return
     }
@@ -389,6 +505,18 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     }
                 }
             }
+            if (!isAdminManager) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { showNotifications = true },
+                    shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("🔔", fontSize = 21.sp)
+                        Text("سجل الإشعارات والحركات", modifier = Modifier.weight(1f).padding(horizontal = 12.dp), color = SalamaDark, fontWeight = FontWeight.Bold)
+                        Text("‹", color = SalamaGreen, fontSize = 24.sp)
+                    }
+                }
+            }
             if (isExpenseUser) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
@@ -414,7 +542,7 @@ private fun TopBar(onSignOut: () -> Unit) {
     }
 }
 
-private fun playSalamaSuccessSound() {
+internal fun playSalamaSuccessSound() {
     // Original in-app success chime: three soft, bright notes.
     // It is synthesized locally and does not use the phone's notification sounds.
     val sampleRate = 44_100
@@ -528,10 +656,13 @@ private fun playSalamaIntroSound() {
 private fun ExpenseQuickEntryScreen(
     account: LoginAccount,
     onProfessional: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    allowBeneficiarySelection: Boolean = false,
+    onQuickAdvance: () -> Unit = {}
 ) {
     var amount by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
+    var selectedBeneficiary by remember(account.code) { mutableStateOf(account.displayName) }
     var isSaving by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
     var lastSuccessMessage by remember { mutableStateOf<String?>(null) }
@@ -558,11 +689,29 @@ private fun ExpenseQuickEntryScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TopBar(onSignOut)
+            if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start) {
+                    TextButton(onClick = onQuickAdvance) { Text("♙  سلفة عامل", color = Color(0xFF9A6A18), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
             Spacer(modifier = Modifier.height(30.dp))
             Text("تسجيل مصروف", color = SalamaDark, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text("حساب ${account.displayName}", color = MutedText, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(28.dp))
+            if (allowBeneficiarySelection) {
+                Text("المصروف يخص", color = SalamaDark, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    listOf(account.displayName, "أحمد حسن").forEach { name ->
+                        Card(Modifier.weight(1f).clickable { selectedBeneficiary = name },
+                            colors = CardDefaults.cardColors(containerColor = if (selectedBeneficiary == name) Color(0xFFE2F1E8) else Color.White),
+                            shape = RoundedCornerShape(12.dp)) {
+                            Text(name, modifier = Modifier.fillMaxWidth().padding(12.dp), color = SalamaDark, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             OutlinedTextField(
                 value = details, onValueChange = { details = it },
                 modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) saveMessage = null }, minLines = 2,
@@ -601,8 +750,10 @@ private fun ExpenseQuickEntryScreen(
                             "description" to cleanDetails,
                             "amount" to cleanAmount,
                             "currency" to "EGP",
-                            "employeeName" to account.displayName,
+                            "employeeName" to selectedBeneficiary,
                             "employeeCode" to account.code,
+                            "recordedBy" to account.displayName,
+                            "createdBy" to account.displayName,
                             "category" to classification.category,
                             "needsManagerReview" to classification.needsManagerReview,
                             "reviewStatus" to if (classification.needsManagerReview) "pending" else "not_required",
@@ -765,17 +916,21 @@ private data class ExpenseRecord(
     val category: String,
     val needsManagerReview: Boolean,
     val createdAt: Date?,
-    val pendingSync: Boolean = false
+    val pendingSync: Boolean = false,
+    val isWorkerAdvance: Boolean = false,
+    val advanceWorkerName: String = ""
 )
 
 private data class PersonCustodyMovement(
     val type: String,
     val amount: Double,
-    val expenseId: String?
+    val expenseId: String?,
+    val settlementDirection: String? = null,
+    val date: Date? = null
 )
 
 private fun formatExpenseAmount(amount: Double): String =
-    BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
+    java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(Locale.US)).format(amount)
 
 private fun formatArabicDateTime(date: Date): String {
     val dateText = SimpleDateFormat("yyyy/MM/dd - hh:mm", Locale.US).format(date)
@@ -810,101 +965,107 @@ private fun ExpenseEntryCard(
     isNew: Boolean,
     isHistorical: Boolean = false
 ) {
-    val categoryName = displayExpenseCategory(item.category)
+    var showFundingSource by remember(item.id) { mutableStateOf(false) }
+    val cardBackground = if (isHistorical) Color(0xFFE1E4E7) else Color.White
+    val mainTextColor = if (isHistorical) Color(0xFF303943) else SalamaDark
+    val amountColor = if (isHistorical) Color(0xFF3E4853) else SalamaGreen
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isNew) Color.White else Color(0xFFF1F2F2)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(item.id) {
+                detectTapGestures(
+                    onDoubleTap = { showFundingSource = true }
+                )
+            },
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBackground),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Text(
                     item.description,
                     modifier = Modifier.weight(1f),
-                    color = SalamaDark,
-                    fontSize = 22.sp,
+                    color = mainTextColor,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 29.sp
+                    lineHeight = 27.sp
                 )
+                if (item.isWorkerAdvance) {
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("سلفة عامل" + if (item.advanceWorkerName.isNotBlank()) " · " + item.advanceWorkerName else "",
+                        modifier = Modifier.background(Color(0xFFFFE9C7), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+                        color = Color(0xFF8A570B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
                 if (isHistorical || isNew) {
-                    Spacer(modifier = Modifier.size(7.dp))
+                    Spacer(modifier = Modifier.size(8.dp))
                     Text(
                         if (isHistorical) "مصروف قديم" else "جديد",
                         modifier = Modifier
                             .background(
-                                if (isHistorical) Color(0xFFE9E3DA) else Color(0xFFDDEBE1),
+                                if (isHistorical) Color(0xFFCDD2D8) else Color(0xFFDDEBE1),
                                 RoundedCornerShape(8.dp)
                             )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        color = if (isHistorical) Color(0xFF76634F) else Color(0xFF35634A),
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                        color = if (isHistorical) Color(0xFF35404B) else Color(0xFF35634A),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
+
             Spacer(modifier = Modifier.height(5.dp))
             Text(
-                (if (isHistorical) "المبلغ القديم: " else "") +
-                    formatExpenseAmount(item.amount) + " جنيه",
-                color = if (isHistorical) Color(0xFF806B55) else SalamaGreen,
-                fontSize = 19.sp,
+                formatExpenseAmount(item.amount) + " جنيه",
+                color = amountColor,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                item.createdAt?.let { date ->
-                    val calendar = Calendar.getInstance().apply { time = date }
-                    val period = if (calendar.get(Calendar.HOUR_OF_DAY) < 12) "صباحًا" else "مساءً"
-                    Text(
-                        SimpleDateFormat("hh:mm", Locale.US).format(date) + " " + period,
-                        color = MutedText,
-                        fontSize = 12.sp
-                    )
-                }
-                if (item.needsManagerReview) {
-                    Spacer(modifier = Modifier.size(5.dp))
-                    Text(
-                        "يحتاج مراجعة",
-                        modifier = Modifier
-                            .background(Color(0xFFFFF1D8), RoundedCornerShape(7.dp))
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                        color = Color(0xFF9A6718),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                if (item.pendingSync) {
-                    Spacer(modifier = Modifier.size(5.dp))
-                    Text(
-                        "بانتظار المزامنة",
-                        modifier = Modifier
-                            .background(Color(0xFFE7EEF9), RoundedCornerShape(7.dp))
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                        color = Color(0xFF315A91),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
+
+            if (item.pendingSync) {
+                Spacer(modifier = Modifier.height(9.dp))
                 Text(
-                    categoryName,
-                    color = Color(0xFF56665E),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
+                    "بانتظار المزامنة",
+                    modifier = Modifier
+                        .background(Color(0xFFDCE5F0), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = Color(0xFF294C75),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(expenseCategoryIcon(categoryName), fontSize = 20.sp)
             }
         }
+    }
+
+    if (showFundingSource) {
+        AlertDialog(
+            onDismissRequest = { showFundingSource = false },
+            title = {
+                Text(
+                    "مصدر التمويل:",
+                    color = SalamaDark,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "سيتم ربط المصروف بالشخص الذي موّل العهدة لاحقًا.",
+                    color = MutedText
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showFundingSource = false }) {
+                    Text("تمام", color = SalamaGreen)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
@@ -934,7 +1095,8 @@ private fun PersonExpensesScreen(
     person: String,
     onSettle: () -> Unit,
     onBack: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    canSettle: Boolean = true
 ) {
     val context = LocalContext.current
     val seenPreferences = remember(person) {
@@ -950,12 +1112,17 @@ private fun PersonExpensesScreen(
     var loading by remember(person) { mutableStateOf(true) }
     var errorText by remember(person) { mutableStateOf<String?>(null) }
     var historyDates by remember(person) { mutableStateOf<List<Date>>(emptyList()) }
+    var closedAt by remember(person) { mutableStateOf<Date?>(null) }
+    var showClosedPeriods by remember(person) { mutableStateOf(false) }
     val selectedHistoryDate = historyDates.lastOrNull()
     val scrollState = rememberScrollState()
 
     // Each system-back press pops exactly one history screen before leaving the person page.
     BackHandler(enabled = historyDates.isNotEmpty()) {
         historyDates = historyDates.dropLast(1)
+    }
+    BackHandler(enabled = showClosedPeriods) {
+        showClosedPeriods = false
     }
 
     DisposableEffect(person) {
@@ -977,12 +1144,24 @@ private fun PersonExpensesScreen(
                                 category = doc.getString("category").orEmpty(),
                                 needsManagerReview = doc.getBoolean("needsManagerReview") ?: false,
                                 createdAt = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate(),
-                                pendingSync = doc.metadata.hasPendingWrites()
+                                pendingSync = doc.metadata.hasPendingWrites(),
+                                isWorkerAdvance = doc.getString("expenseType") == "worker_advance",
+                                advanceWorkerName = doc.getString("advanceWorkerName").orEmpty()
                             )
                         }
                         .sortedByDescending { it.createdAt ?: Date(0) }
                     errorText = null
                     loading = false
+                }
+            }
+        val periodsRegistration: ListenerRegistration = FirebaseFirestore.getInstance()
+            .collection("custody_periods")
+            .addSnapshotListener { snapshot, periodError ->
+                if (periodError == null && snapshot != null) {
+                    val names = if (person == "عمرو") listOf("عمرو سامي", "عمرو") else listOf(person)
+                    closedAt = snapshot.documents.filter { it.getString("employeeName") in names }
+                        .mapNotNull { it.getTimestamp("closedAt")?.toDate() ?: (it.get("closedAtLocal") as? Date) }
+                        .maxByOrNull { it.time }
                 }
             }
         val movementRegistration: ListenerRegistration = FirebaseFirestore.getInstance()
@@ -998,7 +1177,10 @@ private fun PersonExpensesScreen(
                             PersonCustodyMovement(
                                 type = doc.getString("type").orEmpty(),
                                 amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
-                                expenseId = doc.getString("expenseId")
+                                expenseId = doc.getString("expenseId"),
+                                settlementDirection = doc.getString("settlementDirection"),
+                                date = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate()
+                                    ?: (doc.get("createdAtLocal") as? Date)
                             )
                         }
                     movementsLoaded = true
@@ -1007,26 +1189,34 @@ private fun PersonExpensesScreen(
         onDispose {
             registration.remove()
             movementRegistration.remove()
+            periodsRegistration.remove()
             seenPreferences.edit()
                 .putStringSet("seen_ids", (seenExpenseIds + visibleExpenseIds).toSet())
                 .apply()
         }
     }
 
+    if (showClosedPeriods) {
+        ClosedCustodyPeriodsScreen(person) { showClosedPeriods = false }
+        return
+    }
+    val activeExpenses = expenses.filter { closedAt == null || (it.createdAt?.after(closedAt!!) == true) }
+    val activeMovements = custodyMovements.filter { closedAt == null || (it.date?.after(closedAt!!) == true) }
     val today = Calendar.getInstance().time
     val displayedDate = selectedHistoryDate ?: today
-    val displayedExpenses = expenses.filter { item ->
+    val displayedExpenses = activeExpenses.filter { item ->
         item.createdAt?.let { isSameExpenseDay(it, displayedDate) } ?: false
     }
-    val nextHistoryDate = previousAvailableExpenseDay(expenses, displayedDate)
-    val totalFunding = custodyMovements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = custodyMovements.filter { it.type == "return" }.sumOf { it.amount }
-    val linkedExpenseIds = custodyMovements.filter { it.type == "expense" }
+    val nextHistoryDate = previousAvailableExpenseDay(activeExpenses, displayedDate)
+    val totalFunding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
+    val totalReturns = activeMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
+    val totalReimbursements = activeMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
+    val linkedExpenseIds = activeMovements.filter { it.type == "expense" }
         .mapNotNull { it.expenseId }.toSet()
-    val ledgerExpenses = custodyMovements.filter { it.type == "expense" }.sumOf { it.amount }
-    val legacyExpenses = expenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
+    val ledgerExpenses = activeMovements.filter { it.type == "expense" }.sumOf { it.amount }
+    val legacyExpenses = activeExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalPersonExpenses = ledgerExpenses + legacyExpenses
-    val remainingCustody = totalFunding - totalPersonExpenses - totalReturns
+    val remainingCustody = totalFunding - totalPersonExpenses - totalReturns + totalReimbursements
 
     androidx.compose.runtime.SideEffect {
         visibleExpenseIds = visibleExpenseIds + displayedExpenses.map { it.id }
@@ -1037,54 +1227,56 @@ private fun PersonExpensesScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (selectedHistoryDate != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            "مصروفات $person",
-                            color = SalamaDark,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            "يوم " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(selectedHistoryDate),
-                            color = SalamaGreen,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(modifier = Modifier.height(13.dp))
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)) {
+                    Text(
+                        if (selectedHistoryDate == null) "مصروفات $person اليوم" else "مصروفات $person",
+                        modifier = Modifier.align(Alignment.Center),
+                        color = SalamaDark,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    if (selectedHistoryDate == null) {
+                        TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterStart)) {
+                            Text("تغيير الحساب", color = SalamaGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
                     }
+                }
+                if (selectedHistoryDate != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar", "EG")).format(displayedDate),
+                        modifier = Modifier
+                            .background(Color(0xFFE5F1E9), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        color = Color(0xFF246849),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth()
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = if (selectedHistoryDate == null) 10.dp else 8.dp)
+                    .padding(bottom = 28.dp)
             ) {
                 if (selectedHistoryDate == null) {
-                    TopBar(onSignOut)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        "مصروفات $person اليوم",
-                        color = SalamaDark,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     PersonFinancialSummaryCard(
                         funding = if (movementsLoaded) formatExpenseAmount(totalFunding) else "—",
                         expenses = if (movementsLoaded) formatExpenseAmount(totalPersonExpenses) else "—",
                         remaining = if (movementsLoaded) formatExpenseAmount(remainingCustody) else "—"
                     )
+                    TextButton(onClick = { showClosedPeriods = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("العهد المغلقة والسجل السابق", color = SalamaGreen, fontWeight = FontWeight.Bold)
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1139,40 +1331,29 @@ private fun PersonExpensesScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = { historyDates = historyDates + nextHistoryDate },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(13.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF0F1F1),
-                                contentColor = SalamaDark
+                                containerColor = Color(0xFFDDEFE5),
+                                contentColor = Color(0xFF145C43)
                             )
                         ) {
-                            Text("◷  عرض اليوم الأقدم", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("◷  عرض اليوم الأقدم", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
-                    Button(
-                        onClick = { historyDates = historyDates.dropLast(1) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFF0F1F1),
-                            contentColor = SalamaDark
-                        )
-                    ) {
-                        Text("↩  رجوع", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
                 } else if (!loading && errorText == null && nextHistoryDate != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = { historyDates = historyDates + nextHistoryDate },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFF0F1F1),
-                            contentColor = SalamaDark
+                            containerColor = Color(0xFFDDEFE5),
+                            contentColor = Color(0xFF145C43)
                         )
                     ) {
-                        Text("◷  عرض المصروفات السابقة", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("◷  عرض المصروفات السابقة", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 } else if (!loading && errorText == null && selectedHistoryDate != null && nextHistoryDate == null) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -1186,7 +1367,7 @@ private fun PersonExpensesScreen(
                 }
             }
 
-            if (selectedHistoryDate == null) {
+            if (selectedHistoryDate == null && canSettle) {
                 Row(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1301,7 +1482,7 @@ private fun CompactFinancialValue(
     Column(
         modifier = modifier
             .background(background, RoundedCornerShape(14.dp))
-            .padding(horizontal = 7.dp, vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -1315,11 +1496,13 @@ private fun CompactFinancialValue(
         Spacer(modifier = Modifier.height(7.dp))
         Text(
             value,
-            color = valueColor,
-            fontSize = 28.sp,
+            color = if (value.trim().startsWith("-")) Color(0xFFB83232) else valueColor,
+            fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Ltr)
         )
     }
 }
