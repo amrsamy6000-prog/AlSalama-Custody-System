@@ -331,15 +331,15 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     if (openedSection != null) {
         when (openedSection) {
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, false) {
+                ManagedExpensesScreen(openedSection.orEmpty(), null, false, onBack = {
                     if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
                     else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
-                }
+                )}
             "مراجعة المصروفات غير المصنفة" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, true) {
+                ManagedExpensesScreen(openedSection.orEmpty(), null, true, onBack = {
                     if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
                     else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
-                }
+                )}
             "السجل" ->
                 ManagedExpensesScreen(
                     title = "سجل المصروفات",
