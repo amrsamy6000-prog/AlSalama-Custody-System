@@ -285,7 +285,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     ) {
         when {
             showQuickAdvance -> showQuickAdvance = false
-            showWorkerAdvances -> showWorkerAdvances = false
+            showWorkerAdvances -> { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true }
             showSettlement -> showSettlement = false
             showStatistics -> { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true }
             showNotifications -> {
@@ -310,7 +310,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         return
     }
     if (showWorkerAdvances) {
-        WorkerAdvancesManagementScreen(createdBy = account.displayName, onBack = { showWorkerAdvances = false })
+        WorkerAdvancesManagementScreen(createdBy = account.displayName, onBack = { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true })
         return
     }
     if (showSettlement) {
@@ -406,7 +406,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                 onOpenNotifications = { returnToFinancialActions = true; showFinancialActions = false; showNotifications = true },
                 onOpenReview = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "مراجعة المصروفات غير المصنفة" },
                 onOpenAllExpenses = { returnToFinancialActions = true; showFinancialActions = false; openedSection = "السجل" },
-                onOpenWorkerAdvances = { showFinancialActions = false; showWorkerAdvances = true },
+                onOpenWorkerAdvances = { returnToFinancialActions = true; showFinancialActions = false; showWorkerAdvances = true },
                 onBack = { showFinancialActions = false; returnToFinancialActions = false },
                 onSignOut = onSignOut
             )
