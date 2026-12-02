@@ -336,10 +336,20 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
                 })
             "مراجعة المصروفات غير المصنفة" ->
-                ManagedExpensesScreen(openedSection.orEmpty(), null, true, onBack = {
-                    if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
-                    else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
-                })
+                if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                    ManagedExpensesScreen(
+                        title = openedSection.orEmpty(),
+                        allowedEmployees = null,
+                        reviewOnly = true,
+                        onBack = {
+                            if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
+                            else { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                        },
+                        canReview = true
+                    )
+                } else {
+                    RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+                }
             "السجل" ->
                 ManagedExpensesScreen(
                     title = "سجل المصروفات",
@@ -353,7 +363,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                 onReview = { returnToAdminTools = true; openedSection = "مراجعة المصروفات غير المصنفة" },
                 onNotifications = { returnToAdminTools = true; openedSection = null; showNotifications = true },
                 onAppInfo = { returnToAdminTools = true; openedSection = "معلومات التطبيق" },
-                onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true }
+                onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true },
+                showReview = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
             )
             "التقارير" -> FinancialReportsScreen(onBack = { openedSection = "التقارير والإعدادات"; returnToAdminTools = false })
             "معلومات التطبيق" -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
