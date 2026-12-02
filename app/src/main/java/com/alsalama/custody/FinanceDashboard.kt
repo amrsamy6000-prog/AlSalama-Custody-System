@@ -47,6 +47,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 import java.util.UUID
 
+// Monthly category totals are sorted descending and rendered in a three-column grid.
 private val FinanceGreen = Color(0xFF176B55)
 private val FinanceDark = Color(0xFF153F35)
 private val FinanceMuted = Color(0xFF718079)
