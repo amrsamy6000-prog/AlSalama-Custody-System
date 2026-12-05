@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -84,6 +86,9 @@ internal fun FinanceDashboardScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var monthRefresh by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+    val readPrefs = remember(context) { context.getSharedPreferences("alsalama_finance_unread", android.content.Context.MODE_PRIVATE) }
+    var readWatermarks by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -91,6 +96,15 @@ internal fun FinanceDashboardScreen(
             delay((nextMonth - System.currentTimeMillis()).coerceAtLeast(1000L))
             monthRefresh++
         }
+    }
+    LaunchedEffect(readPrefs) {
+        val now = System.currentTimeMillis()
+        val initial = FinancePeople.associateWith { person ->
+            val key = "last_read_${person}"
+            if (readPrefs.contains(key)) readPrefs.getLong(key, now)
+            else now.also { readPrefs.edit().putLong(key, it).apply() }
+        }
+        readWatermarks = initial
     }
     val monthBounds = remember(monthRefresh) { statisticsMonthBounds() }
     val monthLabel = remember(monthRefresh) { statisticsMonthLabel(System.currentTimeMillis()) }
@@ -214,8 +228,22 @@ internal fun FinanceDashboardScreen(
             Text("الموظفون", color = FinanceDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(9.dp))
             FinancePeople.forEach { person ->
+                val aliases = financeEmployeeAliases(person)
+                val unreadCount = expenses.count { expense ->
+                    expense.employeeName in aliases &&
+                        expense.date != null &&
+                        expense.date.time > (readWatermarks[person] ?: Long.MAX_VALUE)
+                }
                 Card(
-                    Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable { onOpenPerson(person) },
+                    Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable {
+                        val latestVisibleExpense = expenses
+                            .filter { it.employeeName in aliases }
+                            .mapNotNull { it.date?.time }
+                            .maxOrNull() ?: System.currentTimeMillis()
+                        readPrefs.edit().putLong("last_read_${person}", latestVisibleExpense).apply()
+                        readWatermarks = readWatermarks + (person to latestVisibleExpense)
+                        onOpenPerson(person)
+                    },
                     shape = RoundedCornerShape(15.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -225,6 +253,22 @@ internal fun FinanceDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(person, modifier = Modifier.weight(1f), color = FinanceDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        if (unreadCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(end = 10.dp)
+                                    .size(27.dp)
+                                    .background(FinanceGreen, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                    color = Color.White,
+                                    fontSize = if (unreadCount > 99) 9.sp else 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
                         Text("‹", color = FinanceGreen, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     }
                 }
