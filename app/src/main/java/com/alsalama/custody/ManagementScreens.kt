@@ -85,6 +85,7 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل المصروفات"; loading = false }
             else if (snap != null) {
                 expenses = snap.documents.filter { (historyMode || it.getString("status") == "active") &&
+                    !isWorkerAdvanceExpense(it.getString("expenseType"), it.getString("category"), it.getString("description")) &&
                     (allowedEmployees == null || it.getString("employeeName") in allowedEmployees) }
                     .map { d -> ManagedExpense(d.id, d.getString("employeeName").orEmpty(),
                         d.getString("recordedBy") ?: d.getString("createdBy") ?: d.getString("employeeName").orEmpty(),
@@ -231,6 +232,7 @@ private fun FastExpenseReviewScreen(onBack: () -> Unit, allowedEmployees: List<S
                 pending = snap.documents
                     .filter { d ->
                         d.getString("status") == "active" &&
+                            !isWorkerAdvanceExpense(d.getString("expenseType"), d.getString("category"), d.getString("description")) &&
                             d.getBoolean("needsManagerReview") == true &&
                             (allowedEmployees == null || d.getString("employeeName") in allowedEmployees)
                     }
@@ -398,7 +400,8 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
         val a = db.collection("expenses").addSnapshotListener { snap, e ->
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل المصروفات"; loading = false }
             else if (snap != null) {
-                expenses = snap.documents.filter { it.getString("employeeName") in employeeAliases && it.getString("status") == "active" }
+                expenses = snap.documents.filter { it.getString("employeeName") in employeeAliases && it.getString("status") == "active" &&
+                    !isWorkerAdvanceExpense(it.getString("expenseType"), it.getString("category"), it.getString("description")) }
                     .map { d -> ManagedExpense(d.id, employee, "", d.getString("description").orEmpty(),
                         (d.get("amount") as? Number)?.toDouble() ?: 0.0, d.getString("category").orEmpty(),
                         d.getBoolean("needsManagerReview") == true, mgDate(d)) }
@@ -620,6 +623,7 @@ internal fun ActivityNotificationsScreen(allowedEmployees: List<String>?, onBack
             if (e != null) { error = e.localizedMessage ?: "تعذر تحميل المصروفات"; loading = false }
             else if (snap != null) {
                 expenses = snap.documents.filter { it.getString("status") == "active" &&
+                    !isWorkerAdvanceExpense(it.getString("expenseType"), it.getString("category"), it.getString("description")) &&
                     (allowedEmployees == null || it.getString("employeeName") in allowedEmployees) }
                     .map { d -> ManagedExpense(d.id, d.getString("employeeName").orEmpty(),
                         d.getString("recordedBy") ?: d.getString("employeeName").orEmpty(),
@@ -826,6 +830,7 @@ internal fun ClosedCustodyPeriodsScreen(employee: String, onBack: () -> Unit) {
                                 db.collection("expenses").get().addOnSuccessListener { expenseSnap ->
                                     val expenseLines = expenseSnap.documents.filter { d ->
                                         d.getString("employeeName") in aliases &&
+                                            !isWorkerAdvanceExpense(d.getString("expenseType"), d.getString("category"), d.getString("description")) &&
                                             mgDate(d)?.let { !it.before(start) && !it.after(end) } == true
                                     }.map { d ->
                                         "مصروف: " + d.getString("description").orEmpty() + " — " +

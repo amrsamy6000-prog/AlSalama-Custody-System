@@ -81,9 +81,19 @@ internal fun FinanceDashboardScreen(
 ) {
     var expenses by remember { mutableStateOf<List<FinanceExpense>>(emptyList()) }
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
-    var closedAtByEmployee by remember { mutableStateOf<Map<String, Date>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var monthRefresh by remember { mutableStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val nextMonth = statisticsMonthBounds().second
+            delay((nextMonth - System.currentTimeMillis()).coerceAtLeast(1000L))
+            monthRefresh++
+        }
+    }
+    val monthBounds = remember(monthRefresh) { statisticsMonthBounds() }
+    val monthLabel = remember(monthRefresh) { statisticsMonthLabel(System.currentTimeMillis()) }
 
     DisposableEffect(Unit) {
         val db = FirebaseFirestore.getInstance()
@@ -93,14 +103,19 @@ internal fun FinanceDashboardScreen(
                     error = expenseError.localizedMessage ?: "تعذر تحميل المصروفات"
                     loading = false
                 } else if (snapshot != null) {
-                    expenses = snapshot.documents.filter { it.getString("status") == "active" }.map {
-                        FinanceExpense(
-                            it.id,
-                            it.getString("employeeName").orEmpty(),
-                            it.getDouble("amount") ?: 0.0,
-                            it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
-                        )
-                    }
+                    expenses = snapshot.documents
+                        .filter {
+                            it.getString("status") == "active" &&
+                                !isWorkerAdvanceExpense(it.getString("expenseType"), it.getString("category"), it.getString("description"))
+                        }
+                        .map {
+                            FinanceExpense(
+                                it.id,
+                                it.getString("employeeName").orEmpty(),
+                                (it.get("amount") as? Number)?.toDouble() ?: 0.0,
+                                it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
+                            )
+                        }
                     loading = false
                     error = null
                 }
@@ -115,7 +130,7 @@ internal fun FinanceDashboardScreen(
                         CustodyMovement(
                             it.getString("employeeName").orEmpty(),
                             it.getString("type").orEmpty(),
-                            it.getDouble("amount") ?: 0.0,
+                            (it.get("amount") as? Number)?.toDouble() ?: 0.0,
                             it.getString("expenseId"),
                             it.getString("settlementDirection"),
                             it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
@@ -125,35 +140,27 @@ internal fun FinanceDashboardScreen(
                     error = null
                 }
             }
-        val periodListener = db.collection("custody_periods").addSnapshotListener { snapshot, periodError ->
-            if (periodError == null && snapshot != null) {
-                closedAtByEmployee = snapshot.documents.groupBy { it.getString("employeeName").orEmpty() }
-                    .mapValues { (_, docs) ->
-                        docs.mapNotNull { d -> d.getTimestamp("closedAt")?.toDate() ?: (d.get("closedAtLocal") as? Date) }
-                            .maxByOrNull { it.time } ?: Date(0)
-                    }
-            }
-        }
-        onDispose { expenseListener.remove(); movementListener.remove(); periodListener.remove() }
+        onDispose { expenseListener.remove(); movementListener.remove() }
     }
 
-    fun isInActivePeriod(employee: String, date: Date?): Boolean {
-        val cutoff = financeEmployeeAliases(employee).mapNotNull { closedAtByEmployee[it] }
-            .maxByOrNull { it.time }?.time ?: 0L
-        return if (date == null) cutoff == 0L else date.time > cutoff
-    }
-    val activeMovements = movements.filter { isInActivePeriod(it.employeeName, it.date) }
-    val activeExpenses = expenses.filter { isInActivePeriod(it.employeeName, it.date) }
-    val totalFunding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = activeMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
-    val totalReimbursements = activeMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
-    // Closed periods are excluded; only expenses and movements after the last closure count as active.
-    val linkedExpenseIds = activeMovements.asSequence()
+    fun isInCurrentMonth(date: Date?): Boolean =
+        date != null && date.time >= monthBounds.first && date.time < monthBounds.second
+
+    val monthlyMovements = movements.filter { isInCurrentMonth(it.date) }
+    val monthlyExpenses = expenses.filter { isInCurrentMonth(it.date) }
+    val totalFunding = monthlyMovements.filter { it.type == "funding" }.sumOf { it.amount }
+    val totalReturns = monthlyMovements.filter {
+        it.type == "return" && it.settlementDirection != "factory_pays_employee"
+    }.sumOf { it.amount }
+    val totalReimbursements = monthlyMovements.filter {
+        it.type == "return" && it.settlementDirection == "factory_pays_employee"
+    }.sumOf { it.amount }
+    val linkedExpenseIds = monthlyMovements.asSequence()
         .filter { it.type == "expense" }
         .mapNotNull { it.expenseId }
         .toSet()
-    val ledgerExpenses = activeMovements.filter { it.type == "expense" }.sumOf { it.amount }
-    val legacyExpenses = activeExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
+    val ledgerExpenses = monthlyMovements.filter { it.type == "expense" }.sumOf { it.amount }
+    val legacyExpenses = monthlyExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalExpenses = ledgerExpenses + legacyExpenses
     val remaining = totalFunding - totalExpenses - totalReturns + totalReimbursements
 
@@ -184,7 +191,7 @@ internal fun FinanceDashboardScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                    Text("ملخص حركة الأموال", color = Color(0xFFD7E9E0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("ملخص حركة الأموال · $monthLabel", color = Color(0xFFD7E9E0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(5.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         FinanceMetric("العهد", totalFunding, Color.White, Modifier.weight(1f))
@@ -472,7 +479,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                 loading = false
             } else if (snapshot != null) {
                 expenseRows = snapshot.documents
-                    .filter { it.getString("status") == "active" && it.getString("expenseType") != "worker_advance" }
+                    .filter { it.getString("status") == "active" && !isWorkerAdvanceExpense(it.getString("expenseType"), it.getString("category"), it.getString("description")) }
                     .map { doc ->
                         val description = doc.getString("description").orEmpty()
                         val storedCategory = doc.getString("category").orEmpty()

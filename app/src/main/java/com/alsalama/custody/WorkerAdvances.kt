@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.DocumentSnapshot
+import java.util.TimeZone
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,34 +31,86 @@ private val AdvGreen=Color(0xFF176B55)
 private val AdvDark=Color(0xFF153F35)
 private val AdvGold=Color(0xFF9A6A18)
 private val AdvBg=Color(0xFFF2F6F4)
-private fun advMonth()=SimpleDateFormat("yyyy-MM",Locale.US).format(Date())
+private fun advMonth(date: Date = Date()) = SimpleDateFormat("yyyy-MM", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("Africa/Cairo")
+}.format(date)
+private fun isCurrentAdvMonth(date: Date?, monthKey: String?): Boolean =
+    if (date != null) advMonth(date) == advMonth() else monthKey == advMonth()
+private fun legacyAdvanceWorker(doc: DocumentSnapshot): String? {
+    doc.getString("advanceWorkerName")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    val description = doc.getString("description").orEmpty()
+    val marker = description.indexOf("سلفة عامل")
+    if (marker < 0) return null
+    return description.substring(marker + "سلفة عامل".length)
+        .trim().removePrefix(":").removePrefix("：").trim()
+        .substringBefore(" - ").trim().takeIf { it.isNotEmpty() }
+}
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
-private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double)
+private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double, val isLegacy: Boolean = false, val linkedExpenseId: String? = null)
 
 @Composable
-internal fun WorkerAdvanceEntryScreen(custodyHolder:String,createdBy:String,onBack:()->Unit,onSaved:()->Unit){
- var worker by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var notes by remember{mutableStateOf("")};var saving by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
- val value=amount.trim().replace(',','.').toDoubleOrNull()
- val workers=listOf("حلاوة","ياسين","عبده ياسر")
- Surface(Modifier.fillMaxSize(),color=AdvBg){Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)){
-  TextButton(onClick=onBack){Text("رجوع",color=AdvGreen)}
-  Text("تسجيل سلفة عامل",color=AdvDark,fontSize=25.sp,fontWeight=FontWeight.ExtraBold)
-  Text("السلفة هتظهر في المصروفات وفي كشف سلف العمال",color=Color.Gray,fontSize=13.sp)
-  Spacer(Modifier.height(18.dp));Text("اسم العامل",color=AdvDark,fontWeight=FontWeight.Bold)
-  workers.forEach{n->Card(Modifier.fillMaxWidth().padding(vertical=3.dp).clickable{worker=n},colors=CardDefaults.cardColors(containerColor=if(worker==n)Color(0xFFFFE9C7) else Color.White)){Text(n,Modifier.fillMaxWidth().padding(12.dp),color=AdvDark)}}
-  OutlinedTextField(amount,{amount=it;error=null},Modifier.fillMaxWidth(),label={Text("مبلغ السلفة بالجنيه")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-  OutlinedTextField(notes,{notes=it},Modifier.fillMaxWidth(),label={Text("ملاحظة (اختياري)")},minLines=2)
-  if(error!=null)Text(error!!,color=Color.Red)
-  Button(onClick={
-   if(worker.isBlank()||value==null||value<=0){error="اختار العامل واكتب مبلغ صحيح.";return@Button}
-   saving=true;val db=FirebaseFirestore.getInstance();val aid=UUID.randomUUID().toString();val eid=UUID.randomUUID().toString();val now=Date()
-   val advance=hashMapOf<String,Any>("workerName" to worker,"custodyHolder" to custodyHolder,"amount" to value,"createdBy" to createdBy,"notes" to notes.trim(),"monthKey" to advMonth(),"createdAt" to FieldValue.serverTimestamp(),"createdAtLocal" to now,"status" to "active","cleared" to false,"expenseId" to eid)
-   val expense=hashMapOf<String,Any>("description" to "سلفة عامل: $worker"+if(notes.isBlank())"" else " - "+notes.trim(),"amount" to value,"currency" to "EGP","employeeName" to custodyHolder,"employeeCode" to "","recordedBy" to createdBy,"createdBy" to createdBy,"category" to "سلف عمال","expenseType" to "worker_advance","advanceWorkerName" to worker,"advanceId" to aid,"needsManagerReview" to false,"reviewStatus" to "not_required","createdAt" to FieldValue.serverTimestamp(),"createdAtLocal" to now,"status" to "active")
-   db.runBatch{b->b.set(db.collection("worker_advances").document(aid),advance);b.set(db.collection("expenses").document(eid),expense)}
-    .addOnSuccessListener{saving=false;onSaved()}.addOnFailureListener{e->saving=false;error="تعذر تسجيل السلفة ["+((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName)+"]: "+(e.localizedMessage?:"حاول مرة أخرى")}
-  },enabled=!saving&&worker.isNotBlank()&&value!=null&&value>0,modifier=Modifier.fillMaxWidth().height(54.dp),colors=ButtonDefaults.buttonColors(containerColor=AdvGold)){Text(if(saving)"جارٍ التسجيل..." else "تسجيل السلفة",fontWeight=FontWeight.Bold)}
- }}
+internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, onBack: () -> Unit, onSaved: () -> Unit) {
+    var worker by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val value = amount.trim().replace(',', '.').toDoubleOrNull()
+    val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
+
+    Surface(Modifier.fillMaxSize(), color = AdvBg) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen) }
+            Text("تسجيل سلفة عامل", color = AdvDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("السلفة تُسجل في كشف سلف العمال فقط، ولا تدخل في عهدة الموظف أو مصروفاته", color = Color.Gray, fontSize = 13.sp)
+            Spacer(Modifier.height(18.dp))
+            Text("اسم العامل", color = AdvDark, fontWeight = FontWeight.Bold)
+            workers.forEach { name ->
+                Card(
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { worker = name },
+                    colors = CardDefaults.cardColors(containerColor = if (worker == name) Color(0xFFFFE9C7) else Color.White)
+                ) { Text(name, Modifier.fillMaxWidth().padding(12.dp), color = AdvDark) }
+            }
+            OutlinedTextField(
+                value = amount, onValueChange = { amount = it; error = null },
+                modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ السلفة بالجنيه") },
+                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+            OutlinedTextField(
+                value = notes, onValueChange = { notes = it },
+                modifier = Modifier.fillMaxWidth(), label = { Text("ملاحظة (اختياري)") }, minLines = 2
+            )
+            if (error != null) Text(error.orEmpty(), color = Color.Red)
+            Button(
+                onClick = {
+                    if (worker.isBlank() || value == null || value <= 0) {
+                        error = "اختار العامل واكتب مبلغ صحيح."
+                    } else {
+                        saving = true
+                        val db = FirebaseFirestore.getInstance()
+                        val advance = hashMapOf<String, Any>(
+                            "workerName" to worker, "custodyHolder" to custodyHolder,
+                            "amount" to value, "createdBy" to createdBy, "notes" to notes.trim(),
+                            "monthKey" to advMonth(), "createdAt" to FieldValue.serverTimestamp(),
+                            "createdAtLocal" to Date(), "status" to "active", "cleared" to false
+                        )
+                        db.collection("worker_advances").document(UUID.randomUUID().toString()).set(advance)
+                            .addOnSuccessListener { saving = false; onSaved() }
+                            .addOnFailureListener { e ->
+                                saving = false
+                                error = "تعذر تسجيل السلفة [" +
+                                    ((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName) +
+                                    "]: " + (e.localizedMessage ?: "حاول مرة أخرى")
+                            }
+                    }
+                },
+                enabled = !saving && worker.isNotBlank() && value != null && value > 0,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AdvGold)
+            ) { Text(if (saving) "جارٍ التسجيل..." else "تسجيل السلفة", fontWeight = FontWeight.Bold) }
+        }
+    }
 }
 
 private fun advHolderLabel(raw: String): String = when (raw.trim()) {
@@ -69,30 +123,37 @@ private fun advHolderLabel(raw: String): String = when (raw.trim()) {
 internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
-    var rows by remember { mutableStateOf<List<AdvRow>>(emptyList()) }
+    var advanceRows by remember { mutableStateOf<List<AdvRow>>(emptyList()) }
+    var legacyRows by remember { mutableStateOf<List<AdvRow>>(emptyList()) }
+    var archivedLegacyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var clearConfirm by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
-        val registration = db.collection("worker_advances").addSnapshotListener { snapshot, e ->
+        val advanceRegistration = db.collection("worker_advances").addSnapshotListener { snapshot, e ->
             if (e != null) {
                 error = e.localizedMessage ?: "تعذر تحميل كشف السلف"
                 loading = false
             } else if (snapshot != null) {
-                rows = snapshot.documents
-                    .filter {
-                        it.getString("monthKey") == advMonth() &&
-                            it.getString("status") == "active" &&
-                            it.getBoolean("cleared") != true
+                advanceRows = snapshot.documents
+                    .filter { doc ->
+                        doc.getString("status") == "active" &&
+                            doc.getBoolean("cleared") != true &&
+                            isCurrentAdvMonth(
+                                doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date),
+                                doc.getString("monthKey")
+                            )
                     }
-                    .map {
+                    .map { doc ->
                         AdvRow(
-                            it.id,
-                            it.getString("workerName").orEmpty(),
-                            it.getString("custodyHolder") ?: it.getString("createdBy").orEmpty(),
-                            (it.get("amount") as? Number)?.toDouble() ?: 0.0
+                            doc.id,
+                            doc.getString("workerName").orEmpty(),
+                            doc.getString("custodyHolder") ?: doc.getString("createdBy").orEmpty(),
+                            (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
+                            isLegacy = false,
+                            linkedExpenseId = doc.getString("expenseId")
                         )
                     }
                     .sortedBy { it.worker }
@@ -100,9 +161,45 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 loading = false
             }
         }
-        onDispose { registration.remove() }
+        val legacyRegistration = db.collection("expenses").addSnapshotListener { snapshot, e ->
+            if (e != null) {
+                error = e.localizedMessage ?: "تعذر تحميل السلف القديمة"
+            } else if (snapshot != null) {
+                legacyRows = snapshot.documents.mapNotNull { doc ->
+                    val description = doc.getString("description").orEmpty()
+                    val isAdvance = isWorkerAdvanceExpense(
+                        doc.getString("expenseType"), doc.getString("category"), description
+                    )
+                    val date = doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date)
+                    val worker = legacyAdvanceWorker(doc)
+                    if (!isAdvance || doc.getString("status") != "active" ||
+                        !isCurrentAdvMonth(date, doc.getString("monthKey")) || worker !in workers) null
+                    else AdvRow(
+                        doc.id, worker!!,
+                        doc.getString("employeeName") ?: doc.getString("recordedBy") ?: doc.getString("createdBy").orEmpty(),
+                        (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
+                        isLegacy = true
+                    )
+                }
+            }
+        }
+        val archiveRegistration = db.collection("worker_advance_archives").addSnapshotListener { snapshot, e ->
+            if (e == null && snapshot != null) {
+                archivedLegacyIds = snapshot.documents
+                    .filter { it.getBoolean("undone") != true }
+                    .flatMap { (it.get("legacyExpenseIds") as? List<*>)?.filterIsInstance<String>().orEmpty() }
+                    .toSet()
+            }
+        }
+        onDispose {
+            advanceRegistration.remove()
+            legacyRegistration.remove()
+            archiveRegistration.remove()
+        }
     }
 
+    val linkedExpenseIds = advanceRows.mapNotNull { it.linkedExpenseId }.toSet()
+    val rows = advanceRows + legacyRows.filter { it.id !in linkedExpenseIds && it.id !in archivedLegacyIds }
     val total = rows.sumOf { it.amount }
     val summaries = workers.map { worker ->
         val workerRows = rows.filter { it.worker == worker }
@@ -118,10 +215,13 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
         busy = true
         val archiveId = UUID.randomUUID().toString()
         val batch = db.batch()
+        val actualRows = rows.filterNot { it.isLegacy }
+        val legacyIds = rows.filter { it.isLegacy }.map { it.id }
         batch.set(
             db.collection("worker_advance_archives").document(archiveId),
             mapOf(
-                "advanceIds" to rows.map { it.id },
+                "advanceIds" to actualRows.map { it.id },
+                "legacyExpenseIds" to legacyIds,
                 "total" to total,
                 "count" to rows.size,
                 "createdBy" to createdBy,
@@ -130,7 +230,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 "undone" to false
             )
         )
-        rows.forEach { row ->
+        actualRows.forEach { row ->
             batch.update(
                 db.collection("worker_advances").document(row.id),
                 mapOf(

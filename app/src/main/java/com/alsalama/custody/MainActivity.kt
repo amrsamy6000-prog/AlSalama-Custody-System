@@ -910,6 +910,15 @@ private fun ExpenseQuickEntryScreen(
     }
 }
 
+internal fun isWorkerAdvanceExpense(expenseType: String?, category: String?, description: String?): Boolean {
+    val normalizedCategory = category.orEmpty().trim()
+    val normalizedDescription = description.orEmpty().trim()
+    return expenseType == "worker_advance" ||
+        normalizedCategory == "سلف عمال" ||
+        normalizedDescription.startsWith("سلفة عامل") ||
+        normalizedDescription.startsWith("سلف عامل")
+}
+
 private data class ExpenseRecord(
     val id: String,
     val description: String,
@@ -1127,7 +1136,8 @@ private fun PersonExpensesScreen(
                     loading = false
                 } else if (snapshot != null) {
                     expenses = snapshot.documents
-                        .filter { it.getString("employeeName") in names && it.getString("status") == "active" }
+                        .filter { it.getString("employeeName") in names && it.getString("status") == "active" &&
+                            !isWorkerAdvanceExpense(it.getString("expenseType"), it.getString("category"), it.getString("description")) }
                         .map { doc ->
                             ExpenseRecord(
                                 id = doc.id,
@@ -1283,7 +1293,7 @@ private fun PersonExpensesScreen(
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                     Button(
                         onClick = {
-                            val hasOpenCustody = movementsLoaded && activeMovements.any { it.type == "funding" && it.amount > 0.0 }
+                            val hasOpenCustody = movementsLoaded && (activeMovements.any { it.amount > 0.0 } || activeExpenses.any { it.amount > 0.0 })
                             if (hasOpenCustody) onSettle() else showNoOpenCustodyDialog = true
                         },
                         enabled = movementsLoaded,
