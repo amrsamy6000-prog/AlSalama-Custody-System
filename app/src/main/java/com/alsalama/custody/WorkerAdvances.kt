@@ -173,7 +173,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     val date = doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date)
                     val worker = legacyAdvanceWorker(doc)
                     if (!isAdvance || doc.getString("status") != "active" ||
-                        !isCurrentAdvMonth(date, doc.getString("monthKey")) || worker !in workers) null
+                        !isCurrentAdvMonth(date, doc.getString("monthKey")) || worker?.let { it in workers } != true) null
                     else AdvRow(
                         doc.id, worker!!,
                         doc.getString("employeeName") ?: doc.getString("recordedBy") ?: doc.getString("createdBy").orEmpty(),
