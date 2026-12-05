@@ -1101,7 +1101,7 @@ private fun PersonExpensesScreen(
 ) {
     val context = LocalContext.current
     val seenPreferences = remember(person) {
-        context.getSharedPreferences("seen_expenses_\$person", Context.MODE_PRIVATE)
+        context.getSharedPreferences("seen_expenses_$person", Context.MODE_PRIVATE)
     }
     var seenExpenseIds by remember(person) {
         mutableStateOf(seenPreferences.getStringSet("seen_ids", emptySet())?.toSet() ?: emptySet())
@@ -1236,7 +1236,7 @@ private fun PersonExpensesScreen(
                 } else if (errorText != null) {
                     item(key = "error") {
                         Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp), contentAlignment = Alignment.Center) {
-                            Text("تعذر تحميل المصروفات: \$errorText", color = Color(0xFFB45309), textAlign = TextAlign.Center, fontSize = 15.sp)
+                            Text("تعذر تحميل المصروفات: $errorText", color = Color(0xFFB45309), textAlign = TextAlign.Center, fontSize = 15.sp)
                         }
                     }
                 } else if (activeExpenses.isEmpty()) {
@@ -1249,23 +1249,23 @@ private fun PersonExpensesScreen(
                     expenseDays.forEach { (dayMillis, dayExpenses) ->
                         val dayDate = Date(dayMillis)
                         val dayTotal = dayExpenses.sumOf { it.amount }
-                        item(key = "day_header_\$dayMillis") {
+                        item(key = "day_header_$dayMillis") {
                             Row(
                                 Modifier.fillMaxWidth().background(Color(0xFFE0EEE6), RoundedCornerShape(13.dp)).padding(horizontal = 13.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar", "EG")).format(dayDate), color = SalamaDark, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text("\${dayExpenses.size} مصروف", color = Color(0xFF547365), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${dayExpenses.size} مصروف", color = Color(0xFF547365), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
-                                Text("\${formatExpenseAmount(dayTotal)} ج", color = SalamaGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("${formatExpenseAmount(dayTotal)} ج", color = SalamaGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                         items(count = dayExpenses.size, key = { index -> dayExpenses[index].id }) { index ->
                             val item = dayExpenses[index]
                             ExpenseEntryCard(item = item, isNew = item.id !in seenExpenseIds, isHistorical = false)
                         }
-                        item(key = "day_end_\$dayMillis") {
+                        item(key = "day_end_$dayMillis") {
                             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                                 Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9CEC2)))
                                 Text("نهاية مصروفات اليوم  ↓  اليوم التالي أقدم", Modifier.padding(horizontal = 9.dp), color = Color(0xFF718079), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1293,7 +1293,7 @@ private fun PersonExpensesScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-                            Box(Modifier.size(29.dp).background(Color(0xFFFFE2DF, CircleShape), contentAlignment = Alignment.Center)) {
+                            Box(Modifier.size(29.dp).background(Color(0xFFFFE2DF), CircleShape), contentAlignment = Alignment.Center)) {
                                 Text("↻", color = Color(0xFFB83232), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.size(9.dp))
