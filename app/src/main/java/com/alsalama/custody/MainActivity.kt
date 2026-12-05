@@ -1293,7 +1293,7 @@ private fun PersonExpensesScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-                            Box(Modifier.size(29.dp).background(Color(0xFFFFE2DF), CircleShape), contentAlignment = Alignment.Center)) {
+                            Box(Modifier.size(29.dp).background(Color(0xFFFFE2DF), CircleShape), contentAlignment = Alignment.Center) {
                                 Text("↻", color = Color(0xFFB83232), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.size(9.dp))
