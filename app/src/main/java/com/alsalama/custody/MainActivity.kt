@@ -1101,36 +1101,26 @@ private fun PersonExpensesScreen(
 ) {
     val context = LocalContext.current
     val seenPreferences = remember(person) {
-        context.getSharedPreferences("seen_expenses_$person", Context.MODE_PRIVATE)
+        context.getSharedPreferences("seen_expenses_\$person", Context.MODE_PRIVATE)
     }
     var seenExpenseIds by remember(person) {
         mutableStateOf(seenPreferences.getStringSet("seen_ids", emptySet())?.toSet() ?: emptySet())
     }
-    var visibleExpenseIds by remember(person) { mutableStateOf<Set<String>>(emptySet()) }
     var expenses by remember(person) { mutableStateOf<List<ExpenseRecord>>(emptyList()) }
     var custodyMovements by remember(person) { mutableStateOf<List<PersonCustodyMovement>>(emptyList()) }
     var movementsLoaded by remember(person) { mutableStateOf(false) }
     var loading by remember(person) { mutableStateOf(true) }
     var errorText by remember(person) { mutableStateOf<String?>(null) }
-    var historyDates by remember(person) { mutableStateOf<List<Date>>(emptyList()) }
     var closedAt by remember(person) { mutableStateOf<Date?>(null) }
     var showClosedPeriods by remember(person) { mutableStateOf(false) }
     var showNoOpenCustodyDialog by remember(person) { mutableStateOf(false) }
-    val selectedHistoryDate = historyDates.lastOrNull()
-    val scrollState = rememberScrollState()
 
-    // Each system-back press pops exactly one history screen before leaving the person page.
-    BackHandler(enabled = historyDates.isNotEmpty()) {
-        historyDates = historyDates.dropLast(1)
-    }
-    BackHandler(enabled = showClosedPeriods) {
-        showClosedPeriods = false
-    }
+    BackHandler(enabled = showClosedPeriods) { showClosedPeriods = false }
 
     DisposableEffect(person) {
         val names = if (person == "عمرو") listOf("عمرو سامي", "عمرو") else listOf(person)
-        val registration: ListenerRegistration = FirebaseFirestore.getInstance()
-            .collection("expenses")
+        val db = FirebaseFirestore.getInstance()
+        val registration: ListenerRegistration = db.collection("expenses")
             .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
                     errorText = error.localizedMessage ?: "تعذر تحميل المصروفات"
@@ -1142,7 +1132,7 @@ private fun PersonExpensesScreen(
                             ExpenseRecord(
                                 id = doc.id,
                                 description = doc.getString("description").orEmpty(),
-                                amount = doc.getDouble("amount") ?: 0.0,
+                                amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
                                 category = doc.getString("category").orEmpty(),
                                 needsManagerReview = doc.getBoolean("needsManagerReview") ?: false,
                                 createdAt = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate(),
@@ -1156,45 +1146,35 @@ private fun PersonExpensesScreen(
                     loading = false
                 }
             }
-        val periodsRegistration: ListenerRegistration = FirebaseFirestore.getInstance()
-            .collection("custody_periods")
-            .addSnapshotListener { snapshot, periodError ->
-                if (periodError == null && snapshot != null) {
-                    val names = if (person == "عمرو") listOf("عمرو سامي", "عمرو") else listOf(person)
-                    closedAt = snapshot.documents.filter { it.getString("employeeName") in names }
-                        .mapNotNull { it.getTimestamp("closedAt")?.toDate() ?: (it.get("closedAtLocal") as? Date) }
-                        .maxByOrNull { it.time }
-                }
+        val periodsRegistration = db.collection("custody_periods").addSnapshotListener { snapshot, periodError ->
+            if (periodError == null && snapshot != null) {
+                closedAt = snapshot.documents.filter { it.getString("employeeName") in names }
+                    .mapNotNull { it.getTimestamp("closedAt")?.toDate() ?: (it.get("closedAtLocal") as? Date) }
+                    .maxByOrNull { it.time }
             }
-        val movementRegistration: ListenerRegistration = FirebaseFirestore.getInstance()
-            .collection("custody_transactions")
-            .addSnapshotListener { snapshot, movementError ->
-                if (movementError == null && snapshot != null) {
-                    custodyMovements = snapshot.documents
-                        .filter {
-                            it.getString("employeeName") in names &&
-                                it.getString("status") == "active"
-                        }
-                        .map { doc ->
-                            PersonCustodyMovement(
-                                type = doc.getString("type").orEmpty(),
-                                amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
-                                expenseId = doc.getString("expenseId"),
-                                settlementDirection = doc.getString("settlementDirection"),
-                                date = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate()
-                                    ?: (doc.get("createdAtLocal") as? Date)
-                            )
-                        }
-                    movementsLoaded = true
-                }
+        }
+        val movementRegistration = db.collection("custody_transactions").addSnapshotListener { snapshot, movementError ->
+            if (movementError == null && snapshot != null) {
+                custodyMovements = snapshot.documents
+                    .filter { it.getString("employeeName") in names && it.getString("status") == "active" }
+                    .map { doc ->
+                        PersonCustodyMovement(
+                            type = doc.getString("type").orEmpty(),
+                            amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
+                            expenseId = doc.getString("expenseId"),
+                            settlementDirection = doc.getString("settlementDirection"),
+                            date = (doc.getTimestamp("createdAt") ?: doc.getTimestamp("createdAtLocal"))?.toDate()
+                                ?: (doc.get("createdAtLocal") as? Date)
+                        )
+                    }
+                movementsLoaded = true
             }
+        }
         onDispose {
             registration.remove()
             movementRegistration.remove()
             periodsRegistration.remove()
-            seenPreferences.edit()
-                .putStringSet("seen_ids", (seenExpenseIds + visibleExpenseIds).toSet())
-                .apply()
+            seenPreferences.edit().putStringSet("seen_ids", seenExpenseIds).apply()
         }
     }
 
@@ -1202,75 +1182,42 @@ private fun PersonExpensesScreen(
         ClosedCustodyPeriodsScreen(person) { showClosedPeriods = false }
         return
     }
-    val activeExpenses = expenses.filter { closedAt == null || (it.createdAt?.after(closedAt!!) == true) }
-    val activeMovements = custodyMovements.filter { closedAt == null || (it.date?.after(closedAt!!) == true) }
-    val today = Calendar.getInstance().time
-    val displayedDate = selectedHistoryDate ?: today
-    val displayedExpenses = activeExpenses.filter { item ->
-        item.createdAt?.let { isSameExpenseDay(it, displayedDate) } ?: false
-    }
-    val nextHistoryDate = previousAvailableExpenseDay(activeExpenses, displayedDate)
+
+    val activeExpenses = expenses.filter { closedAt == null || it.createdAt?.after(closedAt!!) == true }
+    val activeMovements = custodyMovements.filter { closedAt == null || it.date?.after(closedAt!!) == true }
     val totalFunding = activeMovements.filter { it.type == "funding" }.sumOf { it.amount }
     val totalReturns = activeMovements.filter { it.type == "return" && it.settlementDirection != "factory_pays_employee" }.sumOf { it.amount }
     val totalReimbursements = activeMovements.filter { it.type == "return" && it.settlementDirection == "factory_pays_employee" }.sumOf { it.amount }
-    val linkedExpenseIds = activeMovements.filter { it.type == "expense" }
-        .mapNotNull { it.expenseId }.toSet()
+    val linkedExpenseIds = activeMovements.filter { it.type == "expense" }.mapNotNull { it.expenseId }.toSet()
     val ledgerExpenses = activeMovements.filter { it.type == "expense" }.sumOf { it.amount }
     val legacyExpenses = activeExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalPersonExpenses = ledgerExpenses + legacyExpenses
     val remainingCustody = totalFunding - totalPersonExpenses - totalReturns + totalReimbursements
-
-    androidx.compose.runtime.SideEffect {
-        visibleExpenseIds = visibleExpenseIds + displayedExpenses.map { it.id }
-    }
-    LaunchedEffect(selectedHistoryDate) {
-        scrollState.scrollTo(0)
+    val expenseDays = activeExpenses.filter { it.createdAt != null }
+        .groupBy { expenseDayStart(it.createdAt!!).time }
+        .toSortedMap(compareByDescending { it })
+    LaunchedEffect(activeExpenses.map { it.id }.toSet()) {
+        seenExpenseIds = seenExpenseIds + activeExpenses.map { it.id }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
             ) {
-                Spacer(modifier = Modifier.height(13.dp))
-                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)) {
-                    Text(
-                        if (selectedHistoryDate == null) "مصروفات $person اليوم" else "مصروفات $person",
-                        modifier = Modifier.align(Alignment.Center),
-                        color = SalamaDark,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    if (selectedHistoryDate == null) {
-                        TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterStart)) {
-                            Text("تغيير الحساب", color = SalamaGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                    }
-                }
-                if (selectedHistoryDate != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar", "EG")).format(displayedDate),
-                        modifier = Modifier
-                            .background(Color(0xFFE5F1E9), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        color = Color(0xFF246849),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                TextButton(onClick = onBack) { Text("رجوع", color = SalamaGreen, fontWeight = FontWeight.Bold) }
+                Text("مصروفات $person", color = SalamaDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                TextButton(onClick = onSignOut) { Text("تغيير الحساب", color = SalamaGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp, vertical = if (selectedHistoryDate == null) 10.dp else 8.dp)
-                    .padding(bottom = 28.dp)
+
+            androidx.compose.foundation.lazy.LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 18.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
             ) {
-                if (selectedHistoryDate == null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                item(key = "financial_summary") {
                     PersonFinancialSummaryCard(
                         funding = if (movementsLoaded) formatExpenseAmount(totalFunding) else "—",
                         expenses = if (movementsLoaded) formatExpenseAmount(totalPersonExpenses) else "—",
@@ -1280,129 +1227,76 @@ private fun PersonExpensesScreen(
                         Text("العهد المغلقة والسجل السابق", color = SalamaGreen, fontWeight = FontWeight.Bold)
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                when {
-                    loading -> Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
-                            .background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("جارٍ تحميل المصروفات...", color = MutedText, fontSize = 16.sp)
-                    }
-                    errorText != null -> Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
-                            .background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "تعذر تحميل المصروفات: $errorText",
-                            color = Color(0xFFB45309),
-                            textAlign = TextAlign.Center,
-                            fontSize = 15.sp
-                        )
-                    }
-                    displayedExpenses.isEmpty() -> Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp)
-                            .background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            if (selectedHistoryDate == null) "لا توجد مصروفات مسجلة اليوم" else "لا توجد مصروفات مسجلة في هذا اليوم",
-                            color = MutedText,
-                            fontSize = 17.sp,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 26.sp
-                        )
-                    }
-                    else -> Column(
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(9.dp)
-                    ) {
-                        displayedExpenses.forEach { item ->
-                            ExpenseEntryCard(
-                                item = item,
-                                isNew = selectedHistoryDate == null && item.id !in seenExpenseIds,
-                                isHistorical = selectedHistoryDate != null
-                            )
+                if (loading) {
+                    item(key = "loading") {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp), contentAlignment = Alignment.Center) {
+                            Text("جارٍ تحميل المصروفات...", color = MutedText, fontSize = 16.sp)
                         }
                     }
-                }
-
-                if (selectedHistoryDate != null) {
-                    if (!loading && errorText == null && nextHistoryDate != null) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Button(
-                            onClick = { historyDates = historyDates + nextHistoryDate },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFDDEFE5),
-                                contentColor = Color(0xFF145C43)
-                            )
-                        ) {
-                            Text("◷  عرض اليوم الأقدم", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                } else if (errorText != null) {
+                    item(key = "error") {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp), contentAlignment = Alignment.Center) {
+                            Text("تعذر تحميل المصروفات: \$errorText", color = Color(0xFFB45309), textAlign = TextAlign.Center, fontSize = 15.sp)
                         }
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
-                } else if (!loading && errorText == null && nextHistoryDate != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = { historyDates = historyDates + nextHistoryDate },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFDDEFE5),
-                            contentColor = Color(0xFF145C43)
-                        )
-                    ) {
-                        Text("◷  عرض المصروفات السابقة", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                } else if (activeExpenses.isEmpty()) {
+                    item(key = "empty") {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp), contentAlignment = Alignment.Center) {
+                            Text("لا توجد مصروفات في العهدة الحالية", color = MutedText, fontSize = 17.sp, textAlign = TextAlign.Center, lineHeight = 26.sp)
+                        }
                     }
-                } else if (!loading && errorText == null && selectedHistoryDate != null && nextHistoryDate == null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        "لا توجد مصروفات أقدم من هذا اليوم",
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        color = MutedText,
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center
-                    )
+                } else {
+                    expenseDays.forEach { (dayMillis, dayExpenses) ->
+                        val dayDate = Date(dayMillis)
+                        val dayTotal = dayExpenses.sumOf { it.amount }
+                        item(key = "day_header_\$dayMillis") {
+                            Row(
+                                Modifier.fillMaxWidth().background(Color(0xFFE0EEE6), RoundedCornerShape(13.dp)).padding(horizontal = 13.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar", "EG")).format(dayDate), color = SalamaDark, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("\${dayExpenses.size} مصروف", color = Color(0xFF547365), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Text("\${formatExpenseAmount(dayTotal)} ج", color = SalamaGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        items(count = dayExpenses.size, key = { index -> dayExpenses[index].id }) { index ->
+                            val item = dayExpenses[index]
+                            ExpenseEntryCard(item = item, isNew = item.id !in seenExpenseIds, isHistorical = false)
+                        }
+                        item(key = "day_end_\$dayMillis") {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9CEC2)))
+                                Text("نهاية مصروفات اليوم  ↓  اليوم التالي أقدم", Modifier.padding(horizontal = 9.dp), color = Color(0xFF718079), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9CEC2)))
+                            }
+                        }
+                    }
+                    item(key = "all_days_end") {
+                        Text("تم عرض جميع مصروفات العهدة الحالية", Modifier.fillMaxWidth().padding(vertical = 10.dp), color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
                 }
             }
 
-            if (selectedHistoryDate == null && canSettle) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                ) {
+            if (canSettle) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                     Button(
                         onClick = {
-                            val hasOpenCustody = movementsLoaded &&
-                                activeMovements.any { it.type == "funding" && it.amount > 0.0 }
+                            val hasOpenCustody = movementsLoaded && activeMovements.any { it.type == "funding" && it.amount > 0.0 }
                             if (hasOpenCustody) onSettle() else showNoOpenCustodyDialog = true
                         },
                         enabled = movementsLoaded,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFFF4F3),
-                            contentColor = Color(0xFFB83232)
-                        ),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFF4F3), contentColor = Color(0xFFB83232)),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(29.dp)
-                                    .background(Color(0xFFFFE2DF), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                            Box(Modifier.size(29.dp).background(Color(0xFFFFE2DF, CircleShape), contentAlignment = Alignment.Center)) {
                                 Text("↻", color = Color(0xFFB83232), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(modifier = Modifier.size(9.dp))
+                            Spacer(Modifier.size(9.dp))
                             Text("تصفية العهدة", color = Color(0xFFB83232), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -1414,29 +1308,12 @@ private fun PersonExpensesScreen(
     if (showNoOpenCustodyDialog) {
         AlertDialog(
             onDismissRequest = { showNoOpenCustodyDialog = false },
-            title = {
-                Text(
-                    "لا توجد عهدة مفتوحة",
-                    color = SalamaDark,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            },
-            text = {
-                Text(
-                    "لا توجد عهدة مفتوحة حاليًا لهذا الموظف.",
-                    color = MutedText,
-                    fontSize = 15.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showNoOpenCustodyDialog = false }) {
-                    Text("حسنًا", color = SalamaGreen, fontWeight = FontWeight.Bold)
-                }
-            },
+            title = { Text("لا توجد عهدة مفتوحة", color = SalamaDark, fontWeight = FontWeight.ExtraBold) },
+            text = { Text("لا توجد عهدة مفتوحة حاليًا لهذا الموظف.", color = MutedText, fontSize = 15.sp) },
+            confirmButton = { TextButton(onClick = { showNoOpenCustodyDialog = false }) { Text("حسنًا", color = SalamaGreen, fontWeight = FontWeight.Bold) } },
             containerColor = Color.White
         )
     }
-
 }
 
 @Composable
