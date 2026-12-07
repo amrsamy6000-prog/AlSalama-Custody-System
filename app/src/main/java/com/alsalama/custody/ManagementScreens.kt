@@ -392,7 +392,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     var loading by remember(employee) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var settlementCompleted by remember(employee) { mutableStateOf(false) }
-    var showConfirmSettlement by remember(employee) { mutableStateOf(false) }
+    var showSuccessDialog by remember(employee) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     DisposableEffect(employee) {
@@ -446,6 +446,55 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
     val employeeIsOwed = remaining < -0.009
     val settlementColor = if (employeeIsOwed) Color(0xFFB42318) else Color(0xFF16804A)
 
+    val closeCustody: () -> Unit = {
+        if (!saving && hasSettlement) {
+            saving = true
+            message = null
+            val db = FirebaseFirestore.getInstance()
+            val closedAt = Date()
+            val startAt = activeMovements.filter { it.type == "funding" }.mapNotNull { it.date }.minByOrNull { it.time } ?: closedAt
+            val periodId = UUID.randomUUID().toString()
+            val batch = db.batch()
+            if (settlementAmount > 0.009) {
+                val returnData = hashMapOf<String, Any>(
+                    "type" to "return", "employeeName" to canonicalEmployee,
+                    "amount" to settlementAmount, "currency" to "EGP", "createdBy" to createdBy,
+                    "createdAt" to FieldValue.serverTimestamp(), "createdAtLocal" to closedAt,
+                    "status" to "active", "notes" to if (employeeIsOwed) "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة",
+                    "settlementFinal" to true,
+                    "settlementDirection" to if (employeeIsOwed) "factory_pays_employee" else "employee_pays_factory",
+                    "periodId" to periodId
+                )
+                batch.set(db.collection("custody_transactions").document(UUID.randomUUID().toString()), returnData)
+            }
+            val periodData = hashMapOf<String, Any>(
+                "employeeName" to canonicalEmployee,
+                "title" to "عهدة " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(startAt),
+                "startAt" to startAt,
+                "closedAt" to FieldValue.serverTimestamp(),
+                "closedAtLocal" to closedAt,
+                "funding" to funding,
+                "expenses" to totalExpenses,
+                "remaining" to remaining,
+                "settlementAmount" to settlementAmount,
+                "createdBy" to createdBy,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+            batch.set(db.collection("custody_periods").document(periodId), periodData)
+            batch.commit()
+                .addOnSuccessListener {
+                    saving = false
+                    settlementCompleted = true
+                    message = null
+                    showSuccessDialog = true
+                    playSalamaSuccessSound()
+                }.addOnFailureListener { ex ->
+                    saving = false
+                    message = "تعذر تسجيل التصفية: " + (ex.localizedMessage ?: "راجع الاتصال")
+                }
+        }
+    }
+
     Surface(Modifier.fillMaxSize(), color = MgBg) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
@@ -473,7 +522,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
                     )
                     Spacer(Modifier.height(14.dp))
                     Button(
-                        onClick = { if (!saving && hasSettlement) showConfirmSettlement = true },
+                        onClick = { closeCustody() },
                         enabled = !saving && hasSettlement,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(10.dp),
@@ -518,79 +567,36 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
             if (error != null) Text(error.orEmpty(), color = Color(0xFFB45309), fontSize = 13.sp)
         }
     }
-    if (showConfirmSettlement) {
+    if (showSuccessDialog) {
         AlertDialog(
-            onDismissRequest = { if (!saving) showConfirmSettlement = false },
-            title = { Text("تأكيد تصفية العهدة", color = MgDark, fontWeight = FontWeight.Bold) },
+            onDismissRequest = { showSuccessDialog = false },
+            title = {
+                Text("تمت التصفية بنجاح", color = Color(0xFF176B45), fontWeight = FontWeight.ExtraBold, fontSize = 23.sp)
+            },
             text = {
-                Text(
-                    when {
-                        employeeIsOwed -> "مستحقات $employee على المصنع: -${mgMoney(settlementAmount)} جنيه. هل تؤكد تسجيل وصرف مستحقات الموظف وإغلاق العهدة؟"
-                        settlementAmount > 0.009 -> "المبلغ المطلوب رده من $employee: ${mgMoney(settlementAmount)} جنيه. هل تؤكد التصفية؟"
-                        else -> "هل تؤكد إغلاق العهدة المتوازنة؟"
-                    },
-                    color = if (employeeIsOwed) Color(0xFFB42318) else MgDark,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !saving,
-                    onClick = {
-                        if (!saving && hasSettlement) {
-                            showConfirmSettlement = false
-                            saving = true
-                            val db = FirebaseFirestore.getInstance()
-                            val closedAt = Date()
-                            val startAt = activeMovements.filter { it.type == "funding" }.mapNotNull { it.date }.minByOrNull { it.time } ?: closedAt
-                            val periodId = UUID.randomUUID().toString()
-                            val batch = db.batch()
-                            if (settlementAmount > 0.009) {
-                                val returnData = hashMapOf<String, Any>(
-                                    "type" to "return", "employeeName" to canonicalEmployee,
-                                    "amount" to settlementAmount, "currency" to "EGP", "createdBy" to createdBy,
-                                    "createdAt" to FieldValue.serverTimestamp(), "createdAtLocal" to closedAt,
-                                    "status" to "active", "notes" to if (employeeIsOwed) "تصفية نهائية - صرف مستحقات الموظف" else "تصفية نهائية - رد باقي العهدة",
-                                    "settlementFinal" to true,
-                                    "settlementDirection" to if (employeeIsOwed) "factory_pays_employee" else "employee_pays_factory",
-                                    "periodId" to periodId
-                                )
-                                batch.set(db.collection("custody_transactions").document(UUID.randomUUID().toString()), returnData)
-                            }
-                            val periodData = hashMapOf<String, Any>(
-                                "employeeName" to canonicalEmployee,
-                                "title" to "عهدة " + SimpleDateFormat("dd/MM/yyyy", Locale.US).format(startAt),
-                                "startAt" to startAt,
-                                "closedAt" to FieldValue.serverTimestamp(),
-                                "closedAtLocal" to closedAt,
-                                "funding" to funding,
-                                "expenses" to totalExpenses,
-                                "remaining" to remaining,
-                                "settlementAmount" to settlementAmount,
-                                "createdBy" to createdBy,
-                                "createdAt" to FieldValue.serverTimestamp()
-                            )
-                            batch.set(db.collection("custody_periods").document(periodId), periodData)
-                            batch.commit()
-                                .addOnSuccessListener {
-                                    saving = false
-                                    settlementCompleted = true
-                                    message = "تم إغلاق العهدة وحفظها في سجل العهد المغلقة"
-                                    playSalamaSuccessSound()
-                                }.addOnFailureListener { ex ->
-                                    saving = false
-                                    message = "تعذر تسجيل التصفية: " + (ex.localizedMessage ?: "راجع الاتصال")
-                                }
-                        }
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.size(76.dp).background(Color(0xFF16804A), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("✓", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                ) { Text(if (saving) "جارٍ الحفظ..." else "تأكيد التصفية", color = MgGreen, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmSettlement = false }, enabled = !saving) {
-                    Text("مراجعة", color = MgMuted)
+                    Spacer(Modifier.height(14.dp))
+                    Text("تم إغلاق عهدة $employee وحفظها في سجل العهد المغلقة", color = MgDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                    Text("الرصيد المتبقي الآن: 0 جنيه", color = Color(0xFF16804A), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 }
             },
-            containerColor = Color.White
+            confirmButton = {
+                TextButton(onClick = { showSuccessDialog = false }) {
+                    Text("تمام", color = MgGreen, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(24.dp)
         )
     }
 }
