@@ -447,6 +447,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                 selectedPerson = person
             },
             onOpenFinancialActions = { showFinancialActions = true },
+            onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
             onSignOut = onSignOut
         )
         return
