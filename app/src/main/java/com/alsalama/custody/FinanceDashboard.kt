@@ -411,9 +411,10 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
     val people = listOf("عمرو سامي", "عبدالله", "أحمد حسن", "أحمد حمدي", "محمد السيد", "أحمد ياسر")
     var selectedPerson by remember { mutableStateOf(people.first()) }
     var amount by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
+    var showAmountDialog by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var success by remember { mutableStateOf(false) }
     val amountValue = amount.trim().replace(',', '.').toDoubleOrNull()
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
@@ -421,57 +422,120 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("رجوع", color = FinanceGreen, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(10.dp))
             Text("تمويل عهدة جديدة", color = FinanceDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("سجّل المبلغ الذي تم تسليمه للموظف", color = FinanceMuted, fontSize = 14.sp)
+            Text("اختر الموظف ثم اضغط على بطاقة التمويل لإدخال المبلغ", color = FinanceMuted, fontSize = 14.sp)
             Spacer(Modifier.height(22.dp))
-            Text("صاحب العهدة", color = FinanceDark, fontWeight = FontWeight.Bold)
+            Text("صاحب العهدة", color = FinanceDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(9.dp))
             people.forEach { person ->
                 val selected = selectedPerson == person
                 Card(
-                    Modifier.fillMaxWidth().padding(bottom = 7.dp).clickable { selectedPerson = person },
-                    shape = RoundedCornerShape(13.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFE2F1E8) else Color.White)
+                    Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable {
+                        selectedPerson = person
+                        amount = ""
+                        message = null
+                        success = false
+                        showAmountDialog = true
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFE2F1E8) else Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 2.dp else 1.dp)
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (selected) "●" else "○", color = FinanceGreen, fontSize = 20.sp)
-                        Text(person, modifier = Modifier.padding(start = 10.dp), color = FinanceDark, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                        Text(person, modifier = Modifier.weight(1f).padding(start = 10.dp), color = FinanceDark, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                        Text("تمويل", color = FinanceGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            OutlinedTextField(value = amount, onValueChange = { amount = it; message = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مبلغ التمويل بالجنيه") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = notes, onValueChange = { notes = it; message = null }, modifier = Modifier.fillMaxWidth(), minLines = 2, label = { Text("بيان التمويل (اختياري)") })
-            if (message != null) { Spacer(Modifier.height(10.dp)); Text(message.orEmpty(), color = FinanceGreen, fontSize = 13.sp) }
-            Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = {
-                    val value = amountValue
-                    if (value == null || value <= 0.0) {
-                        message = "اكتب مبلغ صحيح أكبر من صفر."
-                    } else {
-                        saving = true
-                        val movement = hashMapOf<String, Any>(
-                            "type" to "funding", "employeeName" to selectedPerson, "amount" to value,
-                            "currency" to "EGP", "notes" to notes.trim(), "createdBy" to createdBy,
-                            "createdAt" to FieldValue.serverTimestamp(), "createdAtLocal" to Date(), "status" to "active"
-                        )
-                        FirebaseFirestore.getInstance().collection("custody_transactions")
-                            .document(UUID.randomUUID().toString()).set(movement)
-                            .addOnSuccessListener {
-                                saving = false; amount = ""; notes = ""; message = "تم تسجيل تمويل العهدة بنجاح."
-                            }
-                            .addOnFailureListener { error ->
-                                saving = false; message = "تعذر تأكيد التمويل: " + (error.localizedMessage ?: "راجع الاتصال")
-                            }
-                    }
-                },
-                enabled = !saving && amountValue != null && amountValue > 0.0,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen),
-                shape = RoundedCornerShape(15.dp)
-            ) { Text(if (saving) "جارٍ حفظ التمويل..." else "تأكيد تمويل العهدة", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.height(8.dp))
+            Text("اضغط على اسم الموظف لفتح نافذة تسجيل مبلغ التمويل.", color = FinanceMuted, fontSize = 13.sp)
         }
+    }
+
+    if (showAmountDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) showAmountDialog = false },
+            title = {
+                Text(if (success) "تم التمويل بنجاح" else "تمويل عهدة - $selectedPerson", color = FinanceDark, fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                Column {
+                    if (success) {
+                        Text(message ?: "تم تسجيل تمويل العهدة بنجاح.", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text("اكتب المبلغ الذي تم تسليمه للموظف بالجنيه", color = FinanceMuted, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = { amount = it; message = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("مبلغ التمويل بالجنيه") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                        if (message != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(message.orEmpty(), color = Color(0xFFB45309), fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (success) {
+                    TextButton(onClick = { showAmountDialog = false; amount = ""; message = null; success = false }) {
+                        Text("تمام", color = FinanceGreen, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            val value = amountValue
+                            if (value == null || value <= 0.0) {
+                                message = "اكتب مبلغ صحيح أكبر من صفر."
+                            } else {
+                                saving = true
+                                val movement = hashMapOf<String, Any>(
+                                    "type" to "funding",
+                                    "employeeName" to selectedPerson,
+                                    "amount" to value,
+                                    "currency" to "EGP",
+                                    "createdBy" to createdBy,
+                                    "createdAt" to FieldValue.serverTimestamp(),
+                                    "createdAtLocal" to Date(),
+                                    "status" to "active"
+                                )
+                                FirebaseFirestore.getInstance().collection("custody_transactions")
+                                    .document(UUID.randomUUID().toString()).set(movement)
+                                    .addOnSuccessListener {
+                                        saving = false
+                                        success = true
+                                        message = "تم تمويل عهدة $selectedPerson بمبلغ ${financeMoney(value)} جنيه بنجاح."
+                                        try {
+                                            val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 100)
+                                            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 350)
+                                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tone.release() }, 500)
+                                        } catch (_: Exception) { }
+                                    }
+                                    .addOnFailureListener { error ->
+                                        saving = false
+                                        message = "تعذر تأكيد التمويل: " + (error.localizedMessage ?: "راجع الاتصال")
+                                    }
+                            }
+                        },
+                        enabled = !saving && amountValue != null && amountValue > 0.0,
+                        colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(if (saving) "جارٍ تأكيد التمويل..." else "تأكيد التمويل", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                if (!success) TextButton(onClick = { if (!saving) showAmountDialog = false }) {
+                    Text("إلغاء", color = FinanceMuted)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
