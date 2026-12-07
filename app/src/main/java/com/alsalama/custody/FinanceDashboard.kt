@@ -469,19 +469,35 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { if (!saving) showAmountDialog = false },
             title = {
-                Text(if (success) "تم التمويل بنجاح" else "تمويل عهدة - $selectedPerson", color = FinanceDark, fontWeight = FontWeight.ExtraBold)
+                if (!success) Text("تمويل عهدة - $selectedPerson", color = FinanceDark, fontWeight = FontWeight.ExtraBold)
             },
             text = {
-                Column {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     if (success) {
-                        Text(message ?: "تم تسجيل تمويل العهدة بنجاح.", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier.size(92.dp).background(Color(0xFFE0F3E7), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("✓", color = Color(0xFF16834A), fontSize = 58.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text("تمام", color = Color(0xFF16834A), fontSize = 38.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(7.dp))
+                        Text("تم التمويل بنجاح", color = FinanceDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(8.dp))
+                        Text("تم تسجيل مبلغ ${financeMoney(amount.trim().replace(',', '.').toDoubleOrNull() ?: 0.0)} جنيه في عهدة $selectedPerson", color = FinanceMuted, fontSize = 14.sp, textAlign = TextAlign.Center)
                     } else {
                         Text("اكتب المبلغ الذي تم تسليمه للموظف بالجنيه", color = FinanceMuted, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = amount,
                             onValueChange = { input ->
-                                amount = input.filter { it.isDigit() || it == '.' || it == ',' }
+                                val normalized = input.replace('٫', '.')
+                                amount = normalized.filter { it.isDigit() || it == '.' || it == ',' }
                                     .let { cleaned ->
                                         val decimalIndex = cleaned.indexOfFirst { it == '.' || it == ',' }
                                         if (decimalIndex < 0) cleaned
@@ -489,6 +505,13 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                                             cleaned.drop(decimalIndex + 1).filter { it != '.' && it != ',' }
                                     }
                                 message = null
+                            },
+                            trailingIcon = {
+                                TextButton(onClick = {
+                                    if (!amount.contains('.') && !amount.contains(',')) amount += "."
+                                }) {
+                                    Text(".", color = FinanceGreen, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth().focusRequester(amountFocusRequester),
                             singleLine = true,
@@ -538,11 +561,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                                         saving = false
                                         success = true
                                         message = "تم تمويل عهدة $selectedPerson بمبلغ ${financeMoney(value)} جنيه بنجاح."
-                                        try {
-                                            val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 100)
-                                            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 350)
-                                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tone.release() }, 500)
-                                        } catch (_: Exception) { }
+                                        playSalamaSuccessSound()
                                     }
                                     .addOnFailureListener { error ->
                                         saving = false
