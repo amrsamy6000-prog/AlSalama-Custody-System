@@ -49,6 +49,19 @@ private fun legacyAdvanceWorker(doc: DocumentSnapshot): String? {
 }
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
+private fun normalizeAdvAmount(input: String): String {
+    val mapped = input.map { ch ->
+        when (ch) {
+            in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+            in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+            '٫', '،', ',' -> '.'
+            else -> ch
+        }
+    }.filter { it.isDigit() || it == '.' }
+    val decimalIndex = mapped.indexOf('.')
+    return if (decimalIndex < 0) mapped else mapped.take(decimalIndex + 1) +
+        mapped.drop(decimalIndex + 1).filter { it != '.' }
+}
 private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double, val isLegacy: Boolean = false, val linkedExpenseId: String? = null, val date: Date? = null)
 
 @Composable
@@ -58,7 +71,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
     var notes by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val value = amount.trim().replace(',', '.').toDoubleOrNull()
+    val value = amount.trim().toDoubleOrNull()
     val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
 
     Surface(Modifier.fillMaxSize(), color = AdvBg) {
@@ -99,11 +112,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { input ->
-                            val cleaned = input.replace('٫', '.').filter { it.isDigit() || it == '.' || it == ',' }
-                            amount = cleaned.let {
-                                val index = it.indexOfFirst { ch -> ch == '.' || ch == ',' }
-                                if (index < 0) it else it.take(index + 1) + it.drop(index + 1).filter { ch -> ch != '.' && ch != ',' }
-                            }
+                            amount = normalizeAdvAmount(input)
                             error = null
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -327,19 +336,27 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         )
                         Spacer(Modifier.height(14.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(
-                                Modifier.weight(1f).padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            Card(
+                                Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF237A62))
                             ) {
-                                Text("عمرو أخرج", color = Color(0xFFD8E9E1), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text("${advMoney(amrTotal)} ج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("عمرو أخرج", color = Color(0xFFE4F5EC), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("${advMoney(amrTotal)} ج", color = Color(0xFFFFE08A), fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             }
-                            Column(
-                                Modifier.weight(1f).padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            Card(
+                                Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF286A86))
                             ) {
-                                Text("عبدالله أخرج", color = Color(0xFFD8E9E1), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text("${advMoney(abdullahTotal)} ج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("عبدالله أخرج", color = Color(0xFFE5F3FA), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("${advMoney(abdullahTotal)} ج", color = Color(0xFFFFE08A), fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             }
                         }
                     }
@@ -377,18 +394,14 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 19.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.Start
                             ) {
-                                Text(
-                                    worker,
-                                    color = AdvGreen,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                                Text(worker, color = AdvGreen, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.width(13.dp))
                                 Text(
                                     if (workerTotal > 0.0) ":-  ${advMoney(workerTotal)}ج" else "لا توجد سلف",
-                                    color = if (workerTotal > 0.0) AdvDark else Color(0xFF7A8580),
-                                    fontSize = 20.sp,
+                                    color = if (workerTotal > 0.0) Color(0xFF176B55) else Color(0xFF7A8580),
+                                    fontSize = 23.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
