@@ -324,47 +324,55 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
 
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = AdvDark),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 15.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("إجمالي السلف الحالية – شهر ${advMonthName()}", color = Color(0xFFD8E9E1), fontSize = 14.sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            advMoney(total) + " جنيه",
-                            color = Color.White,
-                            fontSize = 27.sp,
-                            fontWeight = FontWeight.ExtraBold
+                    Text(
+                        "إجمالي السلف الحالية – شهر ${advMonthName()}",
+                        color = Color(0xFF718079),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        advMoney(total) + " جنيه",
+                        color = AdvDark,
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(13.dp))
+                    HorizontalDivider(color = Color(0xFFE8EEEA), thickness = 1.dp)
+                    Spacer(Modifier.height(11.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("عمرو أخرج", color = Color(0xFF718079), fontSize = 13.sp)
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "${advMoney(amrTotal)} ج",
+                                color = AdvGreen,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Box(
+                            Modifier.width(1.dp).height(38.dp).background(Color(0xFFE8EEEA))
                         )
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Card(
-                                Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF237A62))
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("عمرو أخرج", color = Color(0xFFE4F5EC), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text("${advMoney(amrTotal)} ج", color = Color(0xFFFFE08A), fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-                            }
-                            Card(
-                                Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF286A86))
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("عبدالله أخرج", color = Color(0xFFE5F3FA), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text("${advMoney(abdullahTotal)} ج", color = Color(0xFFFFE08A), fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-                            }
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text("عبدالله أخرج", color = Color(0xFF718079), fontSize = 13.sp)
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "${advMoney(abdullahTotal)} ج",
+                                color = AdvGreen,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
