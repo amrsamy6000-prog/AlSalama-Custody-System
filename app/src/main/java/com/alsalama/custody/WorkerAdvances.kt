@@ -51,7 +51,7 @@ private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Dat
 private fun advMoney(v: Double): String {
     val symbols = java.text.DecimalFormatSymbols(Locale.US).apply {
         groupingSeparator = '.'
-        decimalSeparator = '٫'
+        decimalSeparator = ','
         zeroDigit = '٠'
     }
     return java.text.DecimalFormat("#,##0.##", symbols).format(v)
