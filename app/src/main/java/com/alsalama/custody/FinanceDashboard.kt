@@ -39,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -416,6 +419,16 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
     val amountValue = amount.trim().replace(',', '.').toDoubleOrNull()
+    val amountFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(showAmountDialog) {
+        if (showAmountDialog) {
+            delay(250)
+            amountFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -467,11 +480,27 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = amount,
-                            onValueChange = { amount = it; message = null },
-                            modifier = Modifier.fillMaxWidth(),
+                            onValueChange = { input ->
+                                amount = input.filter { it.isDigit() || it == '.' || it == ',' }
+                                    .let { cleaned ->
+                                        val decimalIndex = cleaned.indexOfFirst { it == '.' || it == ',' }
+                                        if (decimalIndex < 0) cleaned
+                                        else cleaned.take(decimalIndex + 1) +
+                                            cleaned.drop(decimalIndex + 1).filter { it != '.' && it != ',' }
+                                    }
+                                message = null
+                            },
+                            modifier = Modifier.fillMaxWidth().focusRequester(amountFocusRequester),
                             singleLine = true,
-                            label = { Text("مبلغ التمويل بالجنيه") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                            label = { Text("مبلغ التمويل بالجنيه", fontSize = 14.sp) },
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = FinanceDark,
+                                textAlign = TextAlign.Center
+                            ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp)
                         )
                         if (message != null) {
                             Spacer(Modifier.height(8.dp))
@@ -524,8 +553,22 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                         enabled = !saving && amountValue != null && amountValue > 0.0,
                         colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen),
                         shape = RoundedCornerShape(12.dp)
+                    ,
+                        modifier = Modifier.height(58.dp)
                     ) {
-                        Text(if (saving) "جارٍ تأكيد التمويل..." else "تأكيد التمويل", fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("✓", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.size(9.dp))
+                            Text(
+                                if (saving) "جارٍ تأكيد التمويل..." else "تأكيد التمويل",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
             },
