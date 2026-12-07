@@ -63,8 +63,10 @@ private data class CustodyMovement(
     val amount: Double,
     val expenseId: String?,
     val settlementDirection: String? = null,
-    val date: Date? = null
+    val date: Date? = null,
+    val settlementFinal: Boolean = false
 )
+private data class FinanceCustodyPeriod(val employeeName: String, val closedAt: Date?)
 
 private fun financeEmployeeAliases(name: String): List<String> = when (name) {
     "عمرو" -> listOf("عمرو", "عمرو سامي")
@@ -83,20 +85,13 @@ internal fun FinanceDashboardScreen(
 ) {
     var expenses by remember { mutableStateOf<List<FinanceExpense>>(emptyList()) }
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
+    var custodyPeriods by remember { mutableStateOf<List<FinanceCustodyPeriod>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var monthRefresh by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val readPrefs = remember(context) { context.getSharedPreferences("alsalama_finance_unread", android.content.Context.MODE_PRIVATE) }
     var readWatermarks by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            val nextMonth = statisticsMonthBounds().second
-            delay((nextMonth - System.currentTimeMillis()).coerceAtLeast(1000L))
-            monthRefresh++
-        }
-    }
     LaunchedEffect(readPrefs) {
         val now = System.currentTimeMillis()
         val initial = FinancePeople.associateWith { person ->
@@ -106,8 +101,6 @@ internal fun FinanceDashboardScreen(
         }
         readWatermarks = initial
     }
-    val monthBounds = remember(monthRefresh) { statisticsMonthBounds() }
-    val monthLabel = remember(monthRefresh) { statisticsMonthLabel(System.currentTimeMillis()) }
 
     DisposableEffect(Unit) {
         val db = FirebaseFirestore.getInstance()
@@ -147,34 +140,72 @@ internal fun FinanceDashboardScreen(
                             (it.get("amount") as? Number)?.toDouble() ?: 0.0,
                             it.getString("expenseId"),
                             it.getString("settlementDirection"),
-                            it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
+                            it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date),
+                            it.getBoolean("settlementFinal") == true
                         )
                     }
                     loading = false
                     error = null
                 }
             }
-        onDispose { expenseListener.remove(); movementListener.remove() }
+        val periodsListener: ListenerRegistration = db.collection("custody_periods")
+            .addSnapshotListener { snapshot, periodError ->
+                if (periodError != null) {
+                    error = periodError.localizedMessage ?: "تعذر تحميل تصفيات العهد"
+                    loading = false
+                } else if (snapshot != null) {
+                    custodyPeriods = snapshot.documents.map { document ->
+                        FinanceCustodyPeriod(
+                            document.getString("employeeName").orEmpty(),
+                            document.getTimestamp("closedAtLocal")?.toDate()
+                                ?: (document.get("closedAtLocal") as? Date)
+                                ?: document.getTimestamp("closedAt")?.toDate()
+                                ?: (document.get("closedAt") as? Date)
+                        )
+                    }
+                    loading = false
+                    error = null
+                }
+            }
+        onDispose {
+            expenseListener.remove()
+            movementListener.remove()
+            periodsListener.remove()
+        }
     }
 
-    fun isInCurrentMonth(date: Date?): Boolean =
-        date != null && date.time >= monthBounds.first && date.time < monthBounds.second
+    // Keep only transactions that happened after each employee's latest final settlement.
+    // A settled employee therefore contributes zero until new custody activity is recorded.
+    val lastClosedAtByEmployee = FinancePeople.associateWith { person ->
+        val aliases = financeEmployeeAliases(person)
+        custodyPeriods.asSequence()
+            .filter { it.employeeName in aliases }
+            .mapNotNull { it.closedAt?.time }
+            .maxOrNull() ?: 0L
+    }
+    fun isUnsettled(employeeName: String, date: Date?): Boolean {
+        if (date == null) return false
+        val person = FinancePeople.firstOrNull { employeeName in financeEmployeeAliases(it) } ?: return false
+        return date.time > (lastClosedAtByEmployee[person] ?: 0L)
+    }
 
-    val monthlyMovements = movements.filter { isInCurrentMonth(it.date) }
-    val monthlyExpenses = expenses.filter { isInCurrentMonth(it.date) }
-    val totalFunding = monthlyMovements.filter { it.type == "funding" }.sumOf { it.amount }
-    val totalReturns = monthlyMovements.filter {
+    val openMovements = movements.filter {
+        !it.settlementFinal && isUnsettled(it.employeeName, it.date)
+    }
+    val openExpenses = expenses.filter { isUnsettled(it.employeeName, it.date) }
+    val totalFunding = openMovements.filter { it.type == "funding" }.sumOf { it.amount }
+    val totalReturns = openMovements.filter {
         it.type == "return" && it.settlementDirection != "factory_pays_employee"
     }.sumOf { it.amount }
-    val totalReimbursements = monthlyMovements.filter {
+    val totalReimbursements = openMovements.filter {
         it.type == "return" && it.settlementDirection == "factory_pays_employee"
     }.sumOf { it.amount }
-    val linkedExpenseIds = monthlyMovements.asSequence()
+    val linkedExpenseIds = openMovements.asSequence()
         .filter { it.type == "expense" }
         .mapNotNull { it.expenseId }
         .toSet()
-    val ledgerExpenses = monthlyMovements.filter { it.type == "expense" }.sumOf { it.amount }
-    val legacyExpenses = monthlyExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
+    val ledgerExpenses = openMovements.filter { it.type == "expense" }.sumOf { it.amount }
+    val legacyExpenses = openExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalExpenses = ledgerExpenses + legacyExpenses
     val remaining = totalFunding - totalExpenses - totalReturns + totalReimbursements
 
@@ -205,7 +236,7 @@ internal fun FinanceDashboardScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                    Text("ملخص حركة الأموال · $monthLabel", color = Color(0xFFD7E9E0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("ملخص العهد غير المُصفّاة", color = Color(0xFFD7E9E0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(5.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         FinanceMetric("العهد", totalFunding, Color.White, Modifier.weight(1f))
