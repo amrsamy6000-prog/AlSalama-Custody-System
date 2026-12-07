@@ -1,6 +1,7 @@
 package com.alsalama.custody
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -47,7 +49,7 @@ private fun legacyAdvanceWorker(doc: DocumentSnapshot): String? {
 }
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
-private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double, val isLegacy: Boolean = false, val linkedExpenseId: String? = null)
+private data class AdvRow(val id: String, val worker: String, val holder: String, val amount: Double, val isLegacy: Boolean = false, val linkedExpenseId: String? = null, val date: Date? = null)
 
 @Composable
 internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, onBack: () -> Unit, onSaved: () -> Unit) {
@@ -168,6 +170,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var clearConfirm by remember { mutableStateOf(false) }
+    var selectedWorker by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         val advanceRegistration = db.collection("worker_advances").addSnapshotListener { snapshot, e ->
@@ -191,7 +194,8 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             doc.getString("custodyHolder") ?: doc.getString("createdBy").orEmpty(),
                             (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
                             isLegacy = false,
-                            linkedExpenseId = doc.getString("expenseId")
+                            linkedExpenseId = doc.getString("expenseId"),
+                            date = doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date)
                         )
                     }
                     .sortedBy { it.worker }
@@ -216,7 +220,8 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         doc.id, worker!!,
                         doc.getString("employeeName") ?: doc.getString("recordedBy") ?: doc.getString("createdBy").orEmpty(),
                         (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
-                        isLegacy = true
+                        isLegacy = true,
+                        date = date
                     )
                 }
             }
@@ -241,12 +246,12 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
     val total = rows.sumOf { it.amount }
     val summaries = workers.map { worker ->
         val workerRows = rows.filter { it.worker == worker }
-        val byHolder = workerRows
-            .groupBy { advHolderLabel(it.holder) }
-            .map { (holder, entries) -> holder to entries.sumOf { it.amount } }
-            .sortedBy { if (it.first == "عمرو") 0 else if (it.first == "عبدالله") 1 else 2 }
-        Triple(worker, workerRows.sumOf { it.amount }, byHolder)
+        worker to workerRows
     }
+    val holderTotals = rows.groupBy { advHolderLabel(it.holder) }
+        .mapValues { (_, entries) -> entries.sumOf { it.amount } }
+    val amrTotal = holderTotals["عمرو"] ?: 0.0
+    val abdullahTotal = holderTotals["عبدالله"] ?: 0.0
 
     fun clearAll() {
         if (rows.isEmpty() || rows.size > 450 || busy) return
@@ -320,8 +325,24 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             fontSize = 27.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
+                        Spacer(Modifier.height(14.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                Modifier.weight(1f).padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("عمرو أخرج", color = Color(0xFFD8E9E1), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("${advMoney(amrTotal)} ج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Column(
+                                Modifier.weight(1f).padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("عبدالله أخرج", color = Color(0xFFD8E9E1), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("${advMoney(abdullahTotal)} ج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
                     }
-
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -343,16 +364,20 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 } else {
                     items(summaries) { summary ->
                         val worker = summary.first
-                        val workerTotal = summary.second
-                        val sources = summary.third
+                        val workerRows = summary.second
+                        val workerTotal = workerRows.sumOf { it.amount }
                         Card(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().pointerInput(worker) {
+                                detectTapGestures(onDoubleTap = { selectedWorker = worker })
+                            },
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp)
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 19.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
                                     worker,
@@ -360,27 +385,12 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                if (workerTotal <= 0.0) {
-                                    Text("لا توجد سلف مسجلة", color = Color(0xFF7A8580), fontSize = 15.sp)
-                                } else {
-                                    Text(
-                                        sources.joinToString("   +   ") { source ->
-                                            "${advMoney(source.second)}ج من ${source.first}"
-                                        },
-                                        color = AdvDark,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 25.sp
-                                    )
-                                    Spacer(Modifier.height(5.dp))
-                                    Text(
-                                        "الإجمالي: ${advMoney(workerTotal)} جنيه",
-                                        color = AdvGold,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
+                                Text(
+                                    if (workerTotal > 0.0) ":-  ${advMoney(workerTotal)}ج" else "لا توجد سلف",
+                                    color = if (workerTotal > 0.0) AdvDark else Color(0xFF7A8580),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
                             }
                         }
                     }
@@ -404,6 +414,53 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 }
             }
         }
+    }
+
+    if (selectedWorker != null) {
+        val detailRows = rows.filter { it.worker == selectedWorker }
+            .sortedWith(compareBy<AdvRow> { it.date ?: Date(0) }.thenBy { it.id })
+        AlertDialog(
+            onDismissRequest = { selectedWorker = null },
+            title = {
+                Text("تفاصيل سلف ${selectedWorker}", color = AdvDark, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
+            },
+            text = {
+                if (detailRows.isEmpty()) {
+                    Text("لا توجد سلف مسجلة لهذا العامل.", color = AdvDark)
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        detailRows.forEach { entry ->
+                            val dateLabel = entry.date?.let {
+                                SimpleDateFormat("d/M", Locale("ar", "EG")).format(it)
+                            } ?: "تاريخ غير مسجل"
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${advMoney(entry.amount)}ج من ${advHolderLabel(entry.holder)}",
+                                    color = AdvDark,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(dateLabel, color = AdvGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            HorizontalDivider(color = AdvBg)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedWorker = null }) {
+                    Text("إغلاق", color = AdvGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 
     if (clearConfirm) {
