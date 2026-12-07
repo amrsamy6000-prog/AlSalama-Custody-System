@@ -87,6 +87,9 @@ internal fun FinanceDashboardScreen(
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
     var custodyPeriods by remember { mutableStateOf<List<FinanceCustodyPeriod>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var expensesLoaded by remember { mutableStateOf(false) }
+    var movementsLoaded by remember { mutableStateOf(false) }
+    var periodsLoaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val readPrefs = remember(context) { context.getSharedPreferences("alsalama_finance_unread", android.content.Context.MODE_PRIVATE) }
@@ -108,7 +111,8 @@ internal fun FinanceDashboardScreen(
             .addSnapshotListener { snapshot, expenseError ->
                 if (expenseError != null) {
                     error = expenseError.localizedMessage ?: "تعذر تحميل المصروفات"
-                    loading = false
+                    expensesLoaded = true
+                    loading = !(expensesLoaded && movementsLoaded && periodsLoaded)
                 } else if (snapshot != null) {
                     expenses = snapshot.documents
                         .filter {
@@ -120,10 +124,13 @@ internal fun FinanceDashboardScreen(
                                 it.id,
                                 it.getString("employeeName").orEmpty(),
                                 (it.get("amount") as? Number)?.toDouble() ?: 0.0,
-                                it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date)
+                                it.getTimestamp("createdAt")?.toDate()
+                                    ?: it.getTimestamp("createdAtLocal")?.toDate()
+                                    ?: (it.get("createdAtLocal") as? Date)
                             )
                         }
-                    loading = false
+                    expensesLoaded = true
+                    loading = !(expensesLoaded && movementsLoaded && periodsLoaded)
                     error = null
                 }
             }
@@ -131,7 +138,8 @@ internal fun FinanceDashboardScreen(
             .addSnapshotListener { snapshot, movementError ->
                 if (movementError != null) {
                     error = movementError.localizedMessage ?: "تعذر تحميل حركات العهد"
-                    loading = false
+                    movementsLoaded = true
+                    loading = !(expensesLoaded && movementsLoaded && periodsLoaded)
                 } else if (snapshot != null) {
                     movements = snapshot.documents.filter { it.getString("status") == "active" }.map {
                         CustodyMovement(
@@ -140,11 +148,14 @@ internal fun FinanceDashboardScreen(
                             (it.get("amount") as? Number)?.toDouble() ?: 0.0,
                             it.getString("expenseId"),
                             it.getString("settlementDirection"),
-                            it.getTimestamp("createdAt")?.toDate() ?: (it.get("createdAtLocal") as? Date),
+                            it.getTimestamp("createdAt")?.toDate()
+                                ?: it.getTimestamp("createdAtLocal")?.toDate()
+                                ?: (it.get("createdAtLocal") as? Date),
                             it.getBoolean("settlementFinal") == true
                         )
                     }
-                    loading = false
+                    movementsLoaded = true
+                    loading = !(expensesLoaded && movementsLoaded && periodsLoaded)
                     error = null
                 }
             }
@@ -152,7 +163,8 @@ internal fun FinanceDashboardScreen(
             .addSnapshotListener { snapshot, periodError ->
                 if (periodError != null) {
                     error = periodError.localizedMessage ?: "تعذر تحميل تصفيات العهد"
-                    loading = false
+                    periodsLoaded = true
+                    loading = !(expensesLoaded && movementsLoaded && periodsLoaded)
                 } else if (snapshot != null) {
                     custodyPeriods = snapshot.documents.map { document ->
                         FinanceCustodyPeriod(
@@ -163,7 +175,8 @@ internal fun FinanceDashboardScreen(
                                 ?: (document.get("closedAt") as? Date)
                         )
                     }
-                    loading = false
+                    periodsLoaded = true
+                    loading = !(expensesLoaded && movementsLoaded && periodsLoaded)
                     error = null
                 }
             }
