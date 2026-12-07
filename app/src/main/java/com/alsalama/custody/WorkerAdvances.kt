@@ -65,18 +65,56 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
             Text("تسجيل سلفة عامل", color = AdvDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
             Text("السلفة تُسجل في كشف سلف العمال فقط، ولا تدخل في عهدة الموظف أو مصروفاته", color = Color.Gray, fontSize = 13.sp)
             Spacer(Modifier.height(18.dp))
-            Text("اسم العامل", color = AdvDark, fontWeight = FontWeight.Bold)
-            workers.forEach { name ->
-                Card(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { worker = name },
-                    colors = CardDefaults.cardColors(containerColor = if (worker == name) Color(0xFFFFE9C7) else Color.White)
-                ) { Text(name, Modifier.fillMaxWidth().padding(12.dp), color = AdvDark) }
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("اسم العامل", color = AdvDark, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                    Spacer(Modifier.height(10.dp))
+                    workers.forEach { name ->
+                        Card(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp).height(54.dp).clickable { worker = name },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (worker == name) Color(0xFFE2F1E8) else AdvBg),
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (worker == name) 1.dp else 0.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxSize().padding(horizontal = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(if (worker == name) "●" else "○", color = AdvGreen, fontSize = 19.sp)
+                                Spacer(Modifier.width(11.dp))
+                                Text(name, color = if (worker == name) AdvGreen else AdvDark, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("مبلغ السلفة بالجنيه", color = AdvDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { input ->
+                            val cleaned = input.replace('٫', '.').filter { it.isDigit() || it == '.' || it == ',' }
+                            amount = cleaned.let {
+                                val index = it.indexOfFirst { ch -> ch == '.' || ch == ',' }
+                                if (index < 0) it else it.take(index + 1) + it.drop(index + 1).filter { ch -> ch != '.' && ch != ',' }
+                            }
+                            error = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("اكتب المبلغ") },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
+                            color = AdvDark, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        ),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                }
             }
-            OutlinedTextField(
-                value = amount, onValueChange = { amount = it; error = null },
-                modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ السلفة بالجنيه") },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-            )
             OutlinedTextField(
                 value = notes, onValueChange = { notes = it },
                 modifier = Modifier.fillMaxWidth(), label = { Text("ملاحظة (اختياري)") }, minLines = 2
@@ -294,7 +332,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
 
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (loading) {
                     item {
@@ -309,24 +347,41 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         val sources = summary.third
                         Card(
                             Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            val displayText = if (workerTotal <= 0.0) {
-                                "$worker  0"
-                            } else {
-                                "$worker :- " + sources.joinToString(" + ") { source ->
-                                    "${advMoney(source.second)}ج من ${source.first}"
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp)
+                            ) {
+                                Text(
+                                    worker,
+                                    color = AdvGreen,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                if (workerTotal <= 0.0) {
+                                    Text("لا توجد سلف مسجلة", color = Color(0xFF7A8580), fontSize = 15.sp)
+                                } else {
+                                    Text(
+                                        sources.joinToString("   +   ") { source ->
+                                            "${advMoney(source.second)}ج من ${source.first}"
+                                        },
+                                        color = AdvDark,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 25.sp
+                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
+                                        "الإجمالي: ${advMoney(workerTotal)} جنيه",
+                                        color = AdvGold,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                             }
-                            Text(
-                                displayText,
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
-                                color = AdvDark,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
