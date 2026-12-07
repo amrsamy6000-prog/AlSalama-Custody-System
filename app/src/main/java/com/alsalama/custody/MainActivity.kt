@@ -275,7 +275,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
-    val isAdminManager = account.displayName == "عمرو سامي" || account.displayName == "عبدالله"
+    val isAdminManager = account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")
     val isExpenseUser = isAdminManager || account.displayName == "أحمد حمدي"
 
     // Android system Back navigates through the in-app screens.
@@ -363,7 +363,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     onBack = { openedSection = null }
                 )
             "مصروفات تحتاج مراجعة", "مراجعة المصروفات غير المصنفة" ->
-                if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                if (account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")) {
                     ManagedExpensesScreen(
                         title = openedSection.orEmpty(),
                         allowedEmployees = null,
@@ -491,6 +491,25 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
             Text("الوضع الاحترافي", modifier = Modifier.fillMaxWidth(), color = SalamaDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
+            if (isAdminManager) {
+                Card(
+                    Modifier.fillMaxWidth().padding(bottom = 14.dp).clickable { showQuickAdvance = true },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D9))
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("＋", color = Color(0xFF9A6A18), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text("تسجيل سلفة عامل", color = Color(0xFF704B12), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("إضافة سلفة حلاوة أو ياسين أو عبده ياسر", color = Color(0xFF8A6B35), fontSize = 12.sp)
+                        }
+                        Text("‹", color = Color(0xFF9A6A18), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             account.sections.forEachIndexed { index, section ->
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 11.dp).clickable { openedSection = section },
