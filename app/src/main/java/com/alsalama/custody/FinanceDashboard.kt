@@ -46,6 +46,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import java.math.BigDecimal
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import java.util.Date
 import kotlinx.coroutines.delay
 import java.util.UUID
@@ -54,7 +57,7 @@ import java.util.UUID
 private val FinanceGreen = Color(0xFF176B55)
 private val FinanceDark = Color(0xFF153F35)
 private val FinanceMuted = Color(0xFF718079)
-private val FinancePeople = listOf("عمرو", "عبدالله", "أحمد حسن", "أحمد حمدي", "أحمد ياسر", "محمد السيد")
+private val FinancePeople = listOf("عمرو سامي", "عبدالله", "أحمد حسن", "أحمد حمدي", "محمد السيد", "أحمد ياسر")
 
 private data class FinanceExpense(val id: String, val employeeName: String, val amount: Double, val date: Date?)
 private data class CustodyMovement(
@@ -69,17 +72,20 @@ private data class CustodyMovement(
 private data class FinanceCustodyPeriod(val employeeName: String, val closedAt: Date?)
 
 private fun financeEmployeeAliases(name: String): List<String> = when (name) {
-    "عمرو" -> listOf("عمرو", "عمرو سامي")
+    "عمرو سامي" -> listOf("عمرو سامي", "عمرو")
     else -> listOf(name)
 }
 
-private fun financeMoney(value: Double): String =
-    BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+private fun financeMoney(value: Double): String {
+    val symbols = DecimalFormatSymbols(Locale.US)
+    return DecimalFormat("#,##0.##", symbols).format(BigDecimal.valueOf(value))
+}
 
 @Composable
 internal fun FinanceDashboardScreen(
     onOpenPerson: (String) -> Unit,
     onOpenFinancialActions: () -> Unit,
+    onOpenWorkerAdvances: () -> Unit = {},
     onSignOut: () -> Unit,
     headerName: String = "سامي"
 ) {
@@ -254,7 +260,7 @@ internal fun FinanceDashboardScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         FinanceMetric("العهد", totalFunding, Color.White, Modifier.weight(1f))
                         FinanceMetric("المصروفات", totalExpenses, Color(0xFFFFD5B7), Modifier.weight(1f))
-                        FinanceMetric("المتبقي", remaining, Color(0xFFB7F0CB), Modifier.weight(1f))
+                        FinanceMetric("المتبقي", remaining, if (remaining < -0.009) Color(0xFFFF5B5B) else Color(0xFFB7F0CB), Modifier.weight(1f))
                     }
                 }
             }
@@ -296,7 +302,7 @@ internal fun FinanceDashboardScreen(
                         Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 17.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(person, modifier = Modifier.weight(1f), color = FinanceDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(person, modifier = Modifier.weight(1f), color = FinanceDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         if (unreadCount > 0) {
                             Box(
                                 modifier = Modifier
@@ -315,6 +321,24 @@ internal fun FinanceDashboardScreen(
                         }
                         Text("‹", color = FinanceGreen, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Card(
+                Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable(onClick = onOpenWorkerAdvances),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E0F4)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(43.dp).background(Color(0xFFD6C6EC), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                        Text("♙", color = Color(0xFF65418C), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text("سلف العمال", color = Color(0xFF4D326B), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("متابعة سلف العمال وتصفية كشف الشهر", color = Color(0xFF745D8D), fontSize = 11.sp)
+                    }
+                    Text("‹", color = Color(0xFF65418C), fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -346,7 +370,6 @@ internal fun FinancialActionsScreen(
             FinanceAction("＋", "تمويل عهدة", "تسجيل مبلغ جديد مع الموظف", onFundCustody)
             FinanceAction("📊", "الإحصائيات", "إجمالي المصروفات حسب التصنيف", onOpenStatistics)
             FinanceAction("▤", "السجل", "عرض وبحث في جميع المصروفات المسجلة", onOpenAllExpenses)
-            FinanceAction("♙", "سلف العمال", "متابعة سلف العمال وتصفية كشف الشهر", onOpenWorkerAdvances)
         }
     }
 }
@@ -383,7 +406,7 @@ private fun FinanceAction(icon: String, title: String, description: String, onCl
 
 @Composable
 internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
-    val people = listOf("عمرو سامي", "عبدالله", "أحمد حسن", "أحمد حمدي")
+    val people = listOf("عمرو سامي", "عبدالله", "أحمد حسن", "أحمد حمدي", "محمد السيد", "أحمد ياسر")
     var selectedPerson by remember { mutableStateOf(people.first()) }
     var amount by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
