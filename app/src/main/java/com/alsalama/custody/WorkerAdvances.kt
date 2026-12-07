@@ -64,7 +64,7 @@ private fun normalizeAdvAmount(input: String): String {
             '٫', '،', ',' -> '.'
             else -> ch
         }
-    }.filter { it.isDigit() || it == '.' }
+    }.filter { it.isDigit() || it == '.' }.joinToString("")
     val decimalIndex = mapped.indexOf('.')
     return if (decimalIndex < 0) mapped else mapped.take(decimalIndex + 1) +
         mapped.drop(decimalIndex + 1).filter { it != '.' }
