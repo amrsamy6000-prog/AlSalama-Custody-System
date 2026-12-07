@@ -432,7 +432,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                 ) {
                     Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (selected) "●" else "○", color = FinanceGreen, fontSize = 17.sp)
-                        Text(person, modifier = Modifier.padding(start = 10.dp), color = FinanceDark, fontWeight = FontWeight.SemiBold)
+                        Text(person, modifier = Modifier.padding(start = 10.dp), color = FinanceDark, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                     }
                 }
             }
