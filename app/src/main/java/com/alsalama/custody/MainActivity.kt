@@ -1275,14 +1275,6 @@ private fun PersonExpensesScreen(
                             val item = dayExpenses[index]
                             ExpenseEntryCard(item = item, isNew = item.id !in seenExpenseIds, isHistorical = false)
                         }
-                        item(key = "day_end_$dayMillis") {
-                            Box(
-                                Modifier.fillMaxWidth()
-                                    .padding(vertical = 5.dp)
-                                    .height(1.dp)
-                                    .background(Color(0xFFB9CEC2))
-                            )
-                        }
                     }
                     item(key = "all_days_end") {
                         Text("تم عرض جميع مصروفات العهدة الحالية", Modifier.fillMaxWidth().padding(vertical = 10.dp), color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
