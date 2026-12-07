@@ -1276,11 +1276,12 @@ private fun PersonExpensesScreen(
                             ExpenseEntryCard(item = item, isNew = item.id !in seenExpenseIds, isHistorical = false)
                         }
                         item(key = "day_end_$dayMillis") {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-                                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9CEC2)))
-                                Text("نهاية مصروفات اليوم  ↓  اليوم التالي أقدم", Modifier.padding(horizontal = 9.dp), color = Color(0xFF718079), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9CEC2)))
-                            }
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .padding(vertical = 5.dp)
+                                    .height(1.dp)
+                                    .background(Color(0xFFB9CEC2))
+                            )
                         }
                     }
                     item(key = "all_days_end") {
