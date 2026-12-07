@@ -60,7 +60,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
     val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
 
     Surface(Modifier.fillMaxSize(), color = AdvBg) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen) }
             Text("تسجيل سلفة عامل", color = AdvDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
             Text("السلفة تُسجل في كشف سلف العمال فقط، ولا تدخل في عهدة الموظف أو مصروفاته", color = Color.Gray, fontSize = 13.sp)
@@ -252,7 +252,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
     }
 
     Surface(Modifier.fillMaxSize(), color = AdvBg) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
