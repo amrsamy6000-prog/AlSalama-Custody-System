@@ -552,9 +552,8 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                         },
                         enabled = !saving && amountValue != null && amountValue > 0.0,
                         colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen),
+                        modifier = Modifier.height(58.dp),
                         shape = RoundedCornerShape(12.dp)
-                    ,
-                        modifier = Modifier.height(58.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
