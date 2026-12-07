@@ -70,7 +70,7 @@ service cloud.firestore {
     match /worker_advances/{advanceId} {
       allow read: if isVerifiedEmployee();
       allow create: if isVerifiedEmployee()
-        && request.auth.token.employee_name in ['عمرو سامي', 'عبدالله']
+        && request.auth.token.employee_name in ['عمرو سامي', 'عمرو', 'عبدالله', 'عبدالله ممدوح']
         && request.resource.data.keys().hasAll(['workerName','custodyHolder','amount','createdBy','createdAt','createdAtLocal','status'])
         && request.resource.data.workerName is string
         && request.resource.data.custodyHolder is string
