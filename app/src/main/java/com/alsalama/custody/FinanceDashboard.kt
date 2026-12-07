@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -325,20 +327,20 @@ internal fun FinanceDashboardScreen(
             }
             Spacer(Modifier.height(8.dp))
             Card(
-                Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable(onClick = onOpenWorkerAdvances),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E0F4)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable(onClick = onOpenWorkerAdvances),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE5F0EB)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(43.dp).background(Color(0xFFD6C6EC), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                        Text("♙", color = Color(0xFF65418C), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).background(Color(0xFFD0E4DA), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Text("س", color = Color(0xFF176B55), fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text("سلف العمال", color = Color(0xFF4D326B), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("متابعة سلف العمال وتصفية كشف الشهر", color = Color(0xFF745D8D), fontSize = 11.sp)
+                        Text("سلف العمال", color = Color(0xFF153F35), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("كشف السلف ومتابعة المبالغ الشهرية", color = Color(0xFF547568), fontSize = 12.sp)
                     }
-                    Text("‹", color = Color(0xFF65418C), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Text("‹", color = Color(0xFF176B55), fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -415,7 +417,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
     val amountValue = amount.trim().replace(',', '.').toDoubleOrNull()
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TextButton(onClick = onBack) { Text("رجوع", color = FinanceGreen, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(10.dp))
             Text("تمويل عهدة جديدة", color = FinanceDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
@@ -430,9 +432,9 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                     shape = RoundedCornerShape(13.dp),
                     colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFE2F1E8) else Color.White)
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (selected) "●" else "○", color = FinanceGreen, fontSize = 17.sp)
-                        Text(person, modifier = Modifier.padding(start = 10.dp), color = FinanceDark, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (selected) "●" else "○", color = FinanceGreen, fontSize = 20.sp)
+                        Text(person, modifier = Modifier.padding(start = 10.dp), color = FinanceDark, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
                     }
                 }
             }
