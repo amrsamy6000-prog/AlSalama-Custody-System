@@ -48,7 +48,14 @@ private fun legacyAdvanceWorker(doc: DocumentSnapshot): String? {
         .substringBefore(" - ").trim().takeIf { it.isNotEmpty() }
 }
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
-private fun advMoney(v:Double)=java.text.DecimalFormat("#,##0.##",java.text.DecimalFormatSymbols(Locale.US)).format(v)
+private fun advMoney(v: Double): String {
+    val symbols = java.text.DecimalFormatSymbols(Locale.US).apply {
+        groupingSeparator = '.'
+        decimalSeparator = '٫'
+        zeroDigit = '٠'
+    }
+    return java.text.DecimalFormat("#,##0.##", symbols).format(v)
+}
 private fun normalizeAdvAmount(input: String): String {
     val mapped = input.map { ch ->
         when (ch) {
