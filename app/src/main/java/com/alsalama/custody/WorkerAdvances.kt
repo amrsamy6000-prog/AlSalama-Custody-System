@@ -188,7 +188,7 @@ private fun advHolderLabel(raw: String): String = when (raw.trim()) {
 }
 
 @Composable
-internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Unit) {
+internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Unit, canClear: Boolean = true) {
     val db = remember { FirebaseFirestore.getInstance() }
     val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
     var advanceRows by remember { mutableStateOf<List<AdvRow>>(emptyList()) }
@@ -289,7 +289,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
     val abdullahTotal = holderTotals["عبدالله"] ?: 0.0
 
     fun clearAll() {
-        if (rows.isEmpty() || rows.size > 450 || busy) return
+        if (!canClear || rows.isEmpty() || rows.size > 450 || busy) return
         busy = true
         val archiveId = UUID.randomUUID().toString()
         val batch = db.batch()
@@ -462,20 +462,22 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     }
                 }
 
-                // This action deliberately stays after the final worker card.
-                item {
-                    Spacer(Modifier.height(2.dp))
-                    Button(
-                        onClick = { clearConfirm = true },
-                        enabled = !loading && rows.isNotEmpty() && !busy && rows.size <= 450,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFB83232),
-                            disabledContainerColor = Color(0xFFE5E7EB)
-                        )
-                    ) {
-                        Text("✓   تصفية جميع السلف", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (canClear) {
+                    // This action deliberately stays after the final worker card.
+                    item {
+                        Spacer(Modifier.height(2.dp))
+                        Button(
+                            onClick = { clearConfirm = true },
+                            enabled = !loading && rows.isNotEmpty() && !busy && rows.size <= 450,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFB83232),
+                                disabledContainerColor = Color(0xFFE5E7EB)
+                            )
+                        ) {
+                            Text("✓   تصفية جميع السلف", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -529,7 +531,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
         )
     }
 
-    if (clearConfirm) {
+    if (canClear && clearConfirm) {
         AlertDialog(
             onDismissRequest = { if (!busy) clearConfirm = false },
             title = { Text("تأكيد تصفية جميع السلف", color = AdvDark, fontWeight = FontWeight.ExtraBold) },
