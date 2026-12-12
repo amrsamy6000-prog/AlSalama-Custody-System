@@ -367,30 +367,42 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     Spacer(Modifier.height(14.dp))
                     Row(
                         Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("عمرو أخرج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        Column(
+                            Modifier.weight(1f)
+                                .background(Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("عمرو أخرج", color = Color(0xFFD7E9E0), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                "${advMoney(amrTotal)} ج",
+                                advMoney(amrTotal),
                                 color = Color.White,
-                                fontSize = 27.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
                             )
+                            Text("جنيه", color = Color(0xFFD7E9E0), fontSize = 11.sp)
                         }
-                        Box(
-                            Modifier.width(1.dp).height(58.dp).background(Color.White.copy(alpha = 0.45f))
-                        )
-                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                            Text("عبدالله أخرج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        Column(
+                            Modifier.weight(1f)
+                                .background(Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("عبدالله أخرج", color = Color(0xFFD7E9E0), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                "${advMoney(abdullahTotal)} ج",
+                                advMoney(abdullahTotal),
                                 color = Color.White,
-                                fontSize = 27.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
                             )
+                            Text("جنيه", color = Color(0xFFD7E9E0), fontSize = 11.sp)
                         }
                     }
                 }
