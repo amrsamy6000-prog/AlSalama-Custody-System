@@ -77,11 +77,28 @@ private data class AdvRow(val id: String, val worker: String, val holder: String
 internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, onBack: () -> Unit, onSaved: () -> Unit) {
     var worker by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var workers by remember { mutableStateOf(listOf("حلاوة", "ياسين", "عبده ياسر")) }
+    var showAddWorker by remember { mutableStateOf(false) }
+    var newWorkerName by remember { mutableStateOf("") }
+    var addingWorker by remember { mutableStateOf(false) }
     val value = amount.trim().toDoubleOrNull()
-    val workers = listOf("حلاوة", "ياسين", "عبده ياسر")
+
+    DisposableEffect(Unit) {
+        val registration = FirebaseFirestore.getInstance()
+            .collection("worker_advances")
+            .addSnapshotListener { snapshot, _ ->
+                if (snapshot != null) {
+                    val savedNames = snapshot.documents
+                        .filter { it.getString("recordType") == "worker_name" }
+                        .mapNotNull { it.getString("workerName")?.trim()?.takeIf(String::isNotEmpty) }
+                    workers = (listOf("حلاوة", "ياسين", "عبده ياسر") + savedNames)
+                        .distinctBy { it.lowercase(Locale.ROOT) }
+                }
+            }
+        onDispose { registration.remove() }
+    }
 
     Surface(Modifier.fillMaxSize(), color = AdvBg) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -115,16 +132,17 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text("أو اكتب اسم عامل آخر", color = AdvDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(5.dp))
-                    OutlinedTextField(
-                        value = if (worker in workers) "" else worker,
-                        onValueChange = { worker = it.trimStart() },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("اسم العامل غير الموجود بالقائمة") },
-                        singleLine = true
-                    )
+                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TextButton(
+                            onClick = { newWorkerName = ""; showAddWorker = true },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                        ) {
+                            Text("+", color = AdvGreen, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.width(6.dp))
+                            Text("إضافة عامل جديد", color = AdvGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text("مبلغ السلفة بالجنيه", color = AdvDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
@@ -145,10 +163,6 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                     )
                 }
             }
-            OutlinedTextField(
-                value = notes, onValueChange = { notes = it },
-                modifier = Modifier.fillMaxWidth(), label = { Text("ملاحظة (اختياري)") }, minLines = 2
-            )
             if (error != null) Text(error.orEmpty(), color = Color.Red)
             Button(
                 onClick = {
@@ -159,7 +173,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                         val db = FirebaseFirestore.getInstance()
                         val advance = hashMapOf<String, Any>(
                             "workerName" to worker, "custodyHolder" to custodyHolder,
-                            "amount" to value, "createdBy" to createdBy, "notes" to notes.trim(),
+                            "amount" to value, "createdBy" to createdBy,
                             "monthKey" to advMonth(), "createdAt" to FieldValue.serverTimestamp(),
                             "createdAtLocal" to Date(), "status" to "active", "cleared" to false
                         )
@@ -178,6 +192,55 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                 colors = ButtonDefaults.buttonColors(containerColor = AdvGold)
             ) { Text(if (saving) "جارٍ التسجيل..." else "تسجيل السلفة", fontWeight = FontWeight.Bold) }
         }
+    }
+
+    if (showAddWorker) {
+        AlertDialog(
+            onDismissRequest = { if (!addingWorker) showAddWorker = false },
+            title = { Text("إضافة عامل جديد", color = AdvDark, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = newWorkerName,
+                    onValueChange = { newWorkerName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("اسم العامل") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !addingWorker && newWorkerName.trim().isNotEmpty(),
+                    onClick = {
+                        val name = newWorkerName.trim()
+                        if (workers.any { it.equals(name, ignoreCase = true) }) {
+                            worker = workers.first { it.equals(name, ignoreCase = true) }
+                            showAddWorker = false
+                        } else {
+                            addingWorker = true
+                            val doc = FirebaseFirestore.getInstance().collection("worker_advances")
+                                .document("worker_name_" + UUID.randomUUID().toString())
+                            doc.set(mapOf("recordType" to "worker_name", "workerName" to name))
+                                .addOnSuccessListener {
+                                    workers = workers + name
+                                    worker = name
+                                    addingWorker = false
+                                    showAddWorker = false
+                                }
+                                .addOnFailureListener { e ->
+                                    addingWorker = false
+                                    error = "تعذر إضافة اسم العامل: " + (e.localizedMessage ?: "حاول مرة أخرى")
+                                }
+                        }
+                    }
+                ) { Text(if (addingWorker) "جارٍ الإضافة..." else "إضافة", color = AdvGreen, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddWorker = false }, enabled = !addingWorker) {
+                    Text("إلغاء", color = AdvGreen)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
