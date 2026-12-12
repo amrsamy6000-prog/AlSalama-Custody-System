@@ -343,6 +343,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                         FinanceDashboardScreen(
                             onOpenPerson = { person -> selectedPerson = person },
                             onOpenFinancialActions = {},
+                            onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
                             onSignOut = onSignOut,
                             headerName = account.displayName
                         )
@@ -491,25 +492,6 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
             Text("الوضع الاحترافي", modifier = Modifier.fillMaxWidth(), color = SalamaDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
-            if (isAdminManager) {
-                Card(
-                    Modifier.fillMaxWidth().padding(bottom = 14.dp).clickable { showQuickAdvance = true },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D9))
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("＋", color = Color(0xFF9A6A18), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text("تسجيل سلفة عامل", color = Color(0xFF704B12), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("إضافة سلفة حلاوة أو ياسين أو عبده ياسر", color = Color(0xFF8A6B35), fontSize = 12.sp)
-                        }
-                        Text("‹", color = Color(0xFF9A6A18), fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
             account.sections.forEachIndexed { index, section ->
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 11.dp).clickable { openedSection = section },
@@ -710,13 +692,19 @@ private fun ExpenseQuickEntryScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TopBar(onSignOut)
-            if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start) {
-                    TextButton(onClick = onQuickAdvance) { Text("♙  سلفة عامل", color = Color(0xFF9A6A18), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            Spacer(modifier = Modifier.height(30.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+            ) {
+                Text("تسجيل مصروف", color = SalamaDark, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                if (account.displayName == "عمرو سامي" || account.displayName == "عبدالله") {
+                    TextButton(onClick = onQuickAdvance) {
+                        Text("♙  سلفة عامل", color = SalamaGreen, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(30.dp))
-            Text("تسجيل مصروف", color = SalamaDark, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text("حساب ${account.displayName}", color = MutedText, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(28.dp))
