@@ -309,7 +309,11 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         return
     }
     if (showWorkerAdvances) {
-        WorkerAdvancesManagementScreen(createdBy = account.displayName, onBack = { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true })
+        WorkerAdvancesManagementScreen(
+            createdBy = account.displayName,
+            onBack = { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true },
+            canClear = isFinance
+        )
         return
     }
     if (showSettlement) {
