@@ -362,28 +362,52 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         maxLines = 1
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(
                             Modifier.weight(1f)
-                                .background(Color(0x22FFFFFF), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 5.dp, vertical = 6.dp),
+                                .background(Color(0x3345A982), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 5.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("عمرو أخرج", color = Color(0xFFD7E9E0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                "عمرو أخرج",
+                                color = Color(0xFFB9F2D7),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
                             Spacer(Modifier.height(3.dp))
-                            Text(advMoney(amrTotal), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("جنيه", color = Color(0xFFD7E9E0), fontSize = 9.sp)
+                            Text(
+                                advMoney(amrTotal),
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Text("جنيه", color = Color(0xFFB9F2D7), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Column(
                             Modifier.weight(1f)
-                                .background(Color(0x22FFFFFF), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 5.dp, vertical = 6.dp),
+                                .background(Color(0x33C99A43), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 5.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("عبدالله أخرج", color = Color(0xFFD7E9E0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                "عبدالله أخرج",
+                                color = Color(0xFFFFDFA6),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
                             Spacer(Modifier.height(3.dp))
-                            Text(advMoney(abdullahTotal), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("جنيه", color = Color(0xFFD7E9E0), fontSize = 9.sp)
+                            Text(
+                                advMoney(abdullahTotal),
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Text("جنيه", color = Color(0xFFFFDFA6), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
