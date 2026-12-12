@@ -342,54 +342,54 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
 
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = AdvGreen),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 15.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 19.dp)
                 ) {
                     Text(
                         "إجمالي السلف الحالية – شهر ${advMonthName()}",
-                        color = Color(0xFF718079),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        advMoney(total) + " جنيه",
-                        color = AdvDark,
-                        fontSize = 27.sp,
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(Modifier.height(13.dp))
-                    HorizontalDivider(color = Color(0xFFE8EEEA), thickness = 1.dp)
-                    Spacer(Modifier.height(11.dp))
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        advMoney(total) + " جنيه",
+                        color = Color.White,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.35f), thickness = 1.dp)
+                    Spacer(Modifier.height(14.dp))
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("عمرو أخرج", color = Color(0xFF718079), fontSize = 13.sp)
-                            Spacer(Modifier.height(3.dp))
+                            Text("عمرو أخرج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(5.dp))
                             Text(
                                 "${advMoney(amrTotal)} ج",
-                                color = AdvGreen,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
+                                color = Color.White,
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                         Box(
-                            Modifier.width(1.dp).height(38.dp).background(Color(0xFFE8EEEA))
+                            Modifier.width(1.dp).height(58.dp).background(Color.White.copy(alpha = 0.45f))
                         )
-                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text("عبدالله أخرج", color = Color(0xFF718079), fontSize = 13.sp)
-                            Spacer(Modifier.height(3.dp))
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text("عبدالله أخرج", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(5.dp))
                             Text(
                                 "${advMoney(abdullahTotal)} ج",
-                                color = AdvGreen,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
+                                color = Color.White,
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
