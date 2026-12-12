@@ -1,6 +1,7 @@
 package com.alsalama.custody
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -365,14 +366,15 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(
                             Modifier.weight(1f)
-                                .background(Color(0x3345A982), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 5.dp, vertical = 8.dp),
+                                .background(Color(0xFFF7FAF8), RoundedCornerShape(10.dp))
+                                .border(1.dp, Color(0xFFDCE8E2), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 5.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "عمرو أخرج",
-                                color = Color(0xFFB9F2D7),
-                                fontSize = 16.sp,
+                                "عمرو",
+                                color = Color(0xFF8ED0B2),
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
@@ -384,18 +386,19 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
-                            Text("جنيه", color = Color(0xFFB9F2D7), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text("جنيه", color = Color(0xFFB7D8C8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Column(
                             Modifier.weight(1f)
-                                .background(Color(0x33C99A43), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 5.dp, vertical = 8.dp),
+                                .background(Color(0xFFF7FAF8), RoundedCornerShape(10.dp))
+                                .border(1.dp, Color(0xFFDCE8E2), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 5.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "عبدالله أخرج",
-                                color = Color(0xFFFFDFA6),
-                                fontSize = 16.sp,
+                                "عبدالله",
+                                color = Color(0xFFA8C7BB),
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
@@ -407,7 +410,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
-                            Text("جنيه", color = Color(0xFFFFDFA6), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text("جنيه", color = Color(0xFFB7D8C8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
