@@ -436,7 +436,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         ) {
                             Text(
                                 "عمرو",
-                                color = Color(0xFF8ED0B2),
+                                color = AdvDark,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
@@ -444,12 +444,12 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 advMoney(amrTotal),
-                                color = Color.White,
+                                color = AdvGreen,
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
-                            Text("جنيه", color = Color(0xFFB7D8C8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text("جنيه", color = Color(0xFF66756E), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Column(
                             Modifier.weight(1f)
@@ -460,7 +460,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         ) {
                             Text(
                                 "عبدالله",
-                                color = Color(0xFFA8C7BB),
+                                color = AdvDark,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
@@ -468,12 +468,12 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 advMoney(abdullahTotal),
-                                color = Color.White,
+                                color = AdvGreen,
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1
                             )
-                            Text("جنيه", color = Color(0xFFB7D8C8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text("جنيه", color = Color(0xFF66756E), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
