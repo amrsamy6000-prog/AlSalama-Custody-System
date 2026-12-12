@@ -51,8 +51,8 @@ private fun legacyAdvanceWorker(doc: DocumentSnapshot): String? {
 private fun advMonthName()=SimpleDateFormat("MMMM",Locale("ar","EG")).format(Date())
 private fun advMoney(v: Double): String {
     val symbols = java.text.DecimalFormatSymbols(Locale.US).apply {
-        groupingSeparator = '.'
-        decimalSeparator = ','
+        groupingSeparator = ','
+        decimalSeparator = '.'
         zeroDigit = '٠'
     }
     return java.text.DecimalFormat("#,##0.##", symbols).format(v)
@@ -99,22 +99,32 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                     Spacer(Modifier.height(10.dp))
                     workers.forEach { name ->
                         Card(
-                            Modifier.fillMaxWidth().padding(bottom = 8.dp).height(54.dp).clickable { worker = name },
-                            shape = RoundedCornerShape(13.dp),
-                            colors = CardDefaults.cardColors(containerColor = if (worker == name) Color(0xFFE2F1E8) else AdvBg),
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (worker == name) 1.dp else 0.dp)
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp).height(50.dp).clickable { worker = name },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (worker == name) Color(0xFFE7F0EB) else Color(0xFFF7F9F7)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Row(
                                 Modifier.fillMaxSize().padding(horizontal = 15.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(if (worker == name) "●" else "○", color = AdvGreen, fontSize = 19.sp)
+                                Text(if (worker == name) "●" else "○", color = AdvGreen, fontSize = 18.sp)
                                 Spacer(Modifier.width(11.dp))
-                                Text(name, color = if (worker == name) AdvGreen else AdvDark, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(name, color = AdvDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("أو اكتب اسم عامل آخر", color = AdvDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    OutlinedTextField(
+                        value = if (worker in workers) "" else worker,
+                        onValueChange = { worker = it.trimStart() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("اسم العامل غير الموجود بالقائمة") },
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Text("مبلغ السلفة بالجنيه", color = AdvDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
@@ -232,7 +242,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                     val date = doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date)
                     val worker = legacyAdvanceWorker(doc)
                     if (!isAdvance || doc.getString("status") != "active" ||
-                        !isCurrentAdvMonth(date, doc.getString("monthKey")) || worker?.let { it in workers } != true) null
+                        !isCurrentAdvMonth(date, doc.getString("monthKey")) || worker.isNullOrBlank()) null
                     else AdvRow(
                         doc.id, worker!!,
                         doc.getString("employeeName") ?: doc.getString("recordedBy") ?: doc.getString("createdBy").orEmpty(),
@@ -261,10 +271,17 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
     val linkedExpenseIds = advanceRows.mapNotNull { it.linkedExpenseId }.toSet()
     val rows = advanceRows + legacyRows.filter { it.id !in linkedExpenseIds && it.id !in archivedLegacyIds }
     val total = rows.sumOf { it.amount }
-    val summaries = workers.map { worker ->
-        val workerRows = rows.filter { it.worker == worker }
-        worker to workerRows
-    }
+    // Show only workers who currently have an outstanding advance.
+    val summaries = rows
+        .map { it.worker.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .sorted()
+        .map { worker ->
+            val workerRows = rows.filter { it.worker.trim() == worker }
+            worker to workerRows
+        }
+        .filter { (_, workerRows) -> workerRows.sumOf { it.amount } > 0.0 }
     val holderTotals = rows.groupBy { advHolderLabel(it.holder) }
         .mapValues { (_, entries) -> entries.sumOf { it.amount } }
     val amrTotal = holderTotals["عمرو"] ?: 0.0
