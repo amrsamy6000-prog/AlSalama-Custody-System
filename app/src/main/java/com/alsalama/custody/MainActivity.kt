@@ -543,7 +543,7 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                     }
                 }
             }
-            if (isExpenseUser) {
+            if (isRegularEmployee) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
                     onClick = { professionalMode = false },
