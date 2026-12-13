@@ -603,6 +603,56 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
 }
 
 private data class ExpenseCategoryTotal(val name: String, val icon: String, val amount: Double)
+private data class StatisticsExpenseRow(val category: String, val amount: Double, val description: String, val employeeName: String, val date: Date?)
+private data class StatisticsVehicle(val name: String, val icon: String)
+private val StatisticsVehicles = listOf(StatisticsVehicle("الفيرنا", "🚙"), StatisticsVehicle("الشاهين", "🚘"), StatisticsVehicle("الجامبو", "🚚"))
+private val DetailedStatisticsCategories = setOf("وقود", "مأكولات ومشروبات", "مواصلات وانتقالات", "صيانة سيارات", "كارتات ورسوم عبور")
+
+private fun statisticsNormalize(value: String): String = value.trim().lowercase(Locale.ROOT)
+    .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي").replace("ة", "ه")
+    .replace("ؤ", "و").replace("ئ", "ي").replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+    .trim().replace(Regex("\\s+"), " ")
+
+private fun statisticsEmployeeKey(name: String): String {
+    val value = statisticsNormalize(name)
+    return when {
+        value.contains("عمرو") -> "عمرو سامي"
+        value.contains("عبدالله") -> "عبدالله"
+        value.contains("احمد حسن") -> "أحمد حسن"
+        else -> name.trim()
+    }
+}
+private fun statisticsExplicitVehicle(description: String): String? {
+    val value = statisticsNormalize(description)
+    return when {
+        value.contains("فيرنا") -> "الفيرنا"
+        value.contains("شاهين") -> "الشاهين"
+        value.contains("جامبو") -> "الجامبو"
+        else -> null
+    }
+}
+private fun statisticsDefaultVehicle(employee: String): String? = when (statisticsEmployeeKey(employee)) {
+    "عمرو سامي" -> "الفيرنا"
+    "عبدالله" -> "الشاهين"
+    "أحمد حسن" -> "الجامبو"
+    else -> null
+}
+private fun statisticsVehicleForExpense(category: String, row: StatisticsExpenseRow): String? {
+    val value = statisticsNormalize(row.description)
+    val employee = statisticsEmployeeKey(row.employeeName)
+    return when (category) {
+        "وقود" -> when {
+            employee == "عمرو سامي" && value.contains("بنزين") -> "الفيرنا"
+            employee == "عبدالله" && value.contains("بنزين") -> "الشاهين"
+            employee == "أحمد حسن" && value.contains("بنزين") -> "الشاهين"
+            employee == "أحمد حسن" && (value.contains("سولار") || value.contains("جاز")) -> "الجامبو"
+            else -> null
+        }
+        "صيانة سيارات" -> statisticsExplicitVehicle(row.description) ?: statisticsDefaultVehicle(employee)
+        "كارتات ورسوم عبور" -> if (value.contains("ميزان")) "الجامبو" else statisticsDefaultVehicle(employee)
+        else -> null
+    }
+}
 
 private val ApprovedExpenseCategories = listOf(
     "مأكولات ومشروبات",
@@ -685,7 +735,8 @@ private fun statisticsMonthLabel(year: Int, month: Int): String {
 
 @Composable
 internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
-    var expenseRows by remember { mutableStateOf<List<Pair<String, Pair<Double, Pair<String, Date?>>>>>(emptyList()) }
+    var expenseRows by remember { mutableStateOf<List<StatisticsExpenseRow>>(emptyList()) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val cairoCalendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Africa/Cairo"))
@@ -723,11 +774,16 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                     .map { doc ->
                         val description = doc.getString("description").orEmpty()
                         val storedCategory = doc.getString("category").orEmpty()
-                        val category = storedCategory.ifBlank { classifyExpense(description).category }
-                        val date = doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date)
-                        Pair(
-                            category,
-                            Pair((doc.get("amount") as? Number)?.toDouble() ?: 0.0, Pair(description, date))
+                        val detectedCategory = classifyExpense(description).category
+                        val category = if (detectedCategory in DetailedStatisticsCategories) detectedCategory else storedCategory.ifBlank { detectedCategory }
+                        StatisticsExpenseRow(
+                            category = category,
+                            amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
+                            description = description,
+                            employeeName = doc.getString("employeeName").orEmpty(),
+                            date = doc.getTimestamp("createdAt")?.toDate()
+                                ?: doc.getTimestamp("createdAtLocal")?.toDate()
+                                ?: (doc.get("createdAtLocal") as? Date)
                         )
                     }
                 loading = false
@@ -738,19 +794,18 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
     }
 
     val bounds = statisticsMonthBounds(selectedYear, selectedMonth)
-    val totals = expenseRows
-        .filter { (_, amountAndDetails) ->
-            val date = amountAndDetails.second.second
-            date != null && date.time >= bounds.first && date.time < bounds.second
-        }
-        .groupBy { statisticsCategoryName(it.first) }
-        .map { (category, rows) ->
-            ExpenseCategoryTotal(category, statisticsCategoryIcon(category), rows.sumOf { it.second.first })
-        }
-        .filter { it.amount != 0.0 }
-        .sortedByDescending { it.amount }
+    val monthRows = expenseRows.filter { row ->
+        row.date?.time?.let { it >= bounds.first && it < bounds.second } == true
+    }
+    val totals = monthRows.groupBy { statisticsCategoryName(it.category) }
+        .map { (category, rows) -> ExpenseCategoryTotal(category, statisticsCategoryIcon(category), rows.sumOf { it.amount }) }
+        .filter { it.amount != 0.0 }.sortedByDescending { it.amount }
     val grandTotal = totals.sumOf { it.amount }
 
+    androidx.activity.compose.BackHandler(enabled = selectedCategory != null) { selectedCategory = null }
+    if (selectedCategory != null) {
+        ExpenseCategoryDetailsScreen(selectedCategory!!, monthRows, selectedYear, selectedMonth) { selectedCategory = null }
+    } else {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -793,7 +848,9 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { item ->
                         Card(
-                            Modifier.weight(1f).padding(bottom = 9.dp),
+                            Modifier.weight(1f).padding(bottom = 9.dp).clickable(enabled = item.name in DetailedStatisticsCategories) {
+                                selectedCategory = item.name
+                            },
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -830,6 +887,98 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
         }
     }
+
+    }
+
+@Composable
+private fun ExpenseCategoryDetailsScreen(
+    category: String,
+    rows: List<StatisticsExpenseRow>,
+    selectedYear: Int,
+    selectedMonth: Int,
+    onBack: () -> Unit
+) {
+    val total = rows.sumOf { it.amount }
+    Surface(Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("رجوع", color = FinanceGreen, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.weight(1f))
+                Text(statisticsMonthLabel(selectedYear, selectedMonth), color = FinanceMuted, fontSize = 12.sp)
+            }
+            Text(category, color = FinanceDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("تفاصيل مصروفات الشهر", color = FinanceMuted, fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = FinanceDark)) {
+                Column(Modifier.padding(15.dp)) {
+                    Text("الإجمالي", color = Color(0xFFD7E9E0), fontSize = 13.sp)
+                    Text("${statisticsMoney(total)} جنيه", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            when (category) {
+                "وقود", "صيانة سيارات", "كارتات ورسوم عبور" -> {
+                    StatisticsVehicles.forEach { vehicle ->
+                        val vehicleRows = rows.filter { statisticsVehicleForExpense(category, it) == vehicle.name }
+                            .sortedByDescending { it.date?.time ?: 0L }
+                        if (vehicleRows.isNotEmpty()) {
+                            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(vehicle.icon, fontSize = 27.sp)
+                                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                            Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("${statisticsMoney(vehicleRows.sumOf { it.amount })} جنيه", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    vehicleRows.forEach { expense ->
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(expense.employeeName.ifBlank { "موظف غير محدد" }, color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                Text(expense.description.ifBlank { category }, color = FinanceMuted, fontSize = 11.sp)
+                                            }
+                                            Text("${statisticsMoney(expense.amount)} ج", color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val unassigned = rows.filter { statisticsVehicleForExpense(category, it) == null }
+                    if (unassigned.isNotEmpty()) {
+                        Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("مصروفات لم تُحدد سيارتها", color = FinanceDark, fontWeight = FontWeight.Bold)
+                                unassigned.forEach { row ->
+                                    Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${row.employeeName}: ${row.description}", Modifier.weight(1f), color = FinanceMuted, fontSize = 11.sp)
+                                        Text("${statisticsMoney(row.amount)} ج", color = FinanceDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "مأكولات ومشروبات", "مواصلات وانتقالات" -> {
+                    rows.groupBy { it.employeeName.ifBlank { "موظف غير محدد" } }
+                        .map { (employee, items) -> employee to items.sumOf { it.amount } }
+                        .sortedByDescending { it.second }
+                        .forEach { (employee, amount) ->
+                            Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(employee, Modifier.weight(1f), color = FinanceDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("${statisticsMoney(amount)} جنيه", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                }
+            }
+            if (rows.isEmpty()) Text("لا توجد مصروفات لهذا التصنيف خلال الشهر.", color = FinanceMuted, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
 
     if (showMonthPicker) {
         AlertDialog(
