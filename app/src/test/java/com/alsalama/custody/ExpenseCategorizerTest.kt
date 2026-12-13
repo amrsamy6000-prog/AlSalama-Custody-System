@@ -111,4 +111,13 @@ class ExpenseCategorizerTest {
         assertEquals("صيانة سيارات", classifyExpense("كوتش السيارة الدبابة").category)
     }
 
+
+    @Test fun vehicleFuelAndScaleTermsAreRecognized() {
+        assertEquals("وقود", classifyExpense("جاز الجامبو").category)
+        assertEquals("وقود", classifyExpense("سولار الجامبو").category)
+        assertEquals("وقود", classifyExpense("بنزين الشاهين").category)
+        assertEquals("كارتات ورسوم عبور", classifyExpense("ميزان طريق بلبيس").category)
+        assertEquals("كارتات ورسوم عبور", classifyExpense("كارتا طريق").category)
+    }
+
 }
