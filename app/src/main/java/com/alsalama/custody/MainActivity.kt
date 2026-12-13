@@ -160,6 +160,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 731)
+        }
+        SalamaPush.registerCurrentDevice()
         // Sign in silently before allowing any cloud data screen to open.
         ensureFirebaseSession()
         // Keep Firestore's persistent on-device cache enabled for offline reads and queued writes.
@@ -788,6 +793,7 @@ private fun ExpenseQuickEntryScreen(
                             .document(expenseId)
                             .set(expense)
                             .addOnSuccessListener {
+                                SalamaPush.notifyEvent("expense", expenseId)
                                 isPendingSync = false
                                 saveFailed = false
                                 val successMessages = listOf(
@@ -1671,6 +1677,7 @@ private fun LoginScreen() {
                                                 } else {
                                                     FirebaseAuth.getInstance().signInWithCustomToken(token)
                                                         .addOnSuccessListener {
+                                                            SalamaPush.registerCurrentDevice()
                                                             preferences.edit()
                                                                 .putString("selected_code", submittedCode)
                                                                 .putString("selected_employee_name", name)
