@@ -89,4 +89,25 @@ class ExpenseCategorizerTest {
         assertEquals("تشغيل ومصنعية", classifyExpense("مصنعية لحام قاعدة الموتور", examples).category)
     }
 
+    @Test fun alSalamaPurchaseVocabularyIsFilteredIntoRelevantExpenseGroups() {
+        listOf(
+            "صاج 125×250 تخانة 5 ملي", "ملفوف 18 ملي", "ماسوره 6 بوصه",
+            "رولمان بلي للموتور", "زهر خام", "جيربوكس خلاطة",
+            "موتور ماكينة خياطة", "اويل سيل جير بوكس", "مسمار مخ طاسة",
+            "جويط 30 مم", "لوح غربال", "سير pvc"
+        ).forEach { description ->
+            assertEquals("خامات", classifyExpense(description).category)
+        }
+
+        listOf(
+            "سلك لحام 4 ملي", "بنسة لحام", "بنطة 12 مم", "اسطوانات القطعية",
+            "اسطوانات التجليخ", "فرشة سلك", "لقمة شنيور", "دريل حل ورباط",
+            "ماكينة صنفرة", "كابل لحام", "فيشة دكر ILOCK", "جواند حراري"
+        ).forEach { description ->
+            assertEquals("مستلزمات إنتاج", classifyExpense(description).category)
+        }
+
+        assertEquals("صيانة سيارات", classifyExpense("كوتش السيارة الدبابة").category)
+    }
+
 }
