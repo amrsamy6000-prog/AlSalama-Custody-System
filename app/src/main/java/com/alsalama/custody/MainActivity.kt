@@ -285,7 +285,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
 
     val isFinance = account.displayName == "سامي هنداوي"
     val isAdminManager = account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")
-    val isExpenseUser = isAdminManager || account.displayName == "أحمد حمدي"
+    // Every employee except Sami, Amr, and Abdullah uses the simple expense-entry / personal-finance flow.
+    val isRegularEmployee = !isFinance && !isAdminManager
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
@@ -467,14 +468,23 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         return
     }
 
-    if (isExpenseUser && !professionalMode) {
-        ExpenseQuickEntryScreen(
-            account = account,
-            onProfessional = { professionalMode = true },
-            allowBeneficiarySelection = false,
-            onSignOut = onSignOut,
-            onQuickAdvance = { showQuickAdvance = true }
-        )
+    if (isRegularEmployee) {
+        if (!professionalMode) {
+            ExpenseQuickEntryScreen(
+                account = account,
+                onProfessional = { professionalMode = true },
+                allowBeneficiarySelection = false,
+                onSignOut = onSignOut
+            )
+        } else {
+            PersonExpensesScreen(
+                person = account.displayName,
+                onSettle = {},
+                onBack = { professionalMode = false },
+                onSignOut = onSignOut,
+                canSettle = false
+            )
+        }
         return
     }
 
