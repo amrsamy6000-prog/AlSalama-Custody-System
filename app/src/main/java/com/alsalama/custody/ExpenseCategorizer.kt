@@ -8,6 +8,11 @@ internal data class ExpenseClassification(
     val needsManagerReview: Boolean
 )
 
+internal data class ExpenseLearningExample(
+    val description: String,
+    val category: String
+)
+
 private fun normalizeExpenseText(input: String): String {
     val normalized = input.trim().lowercase(Locale.ROOT)
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
@@ -74,9 +79,53 @@ private fun hasAnyPhrase(text: String, phrases: List<String>): Boolean {
  * Classifies AlSalama expense descriptions using normalized Arabic words and typo-tolerant
  * phrase matching. Ambiguous and unknown descriptions remain reviewable instead of guessing.
  */
-internal fun classifyExpense(description: String): ExpenseClassification {
+private fun learnedCategory(
+    description: String,
+    examples: List<ExpenseLearningExample>
+): String? {
+    val input = normalizeExpenseText(description)
+    if (input.isBlank()) return null
+    val inputWords = input.split(' ')
+    val ranked = examples.mapNotNull { example ->
+        val category = example.category
+        if (category !in listOf(
+                "مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات",
+                "مستلزمات إنتاج", "خامات", "تشغيل ومصنعية", "كارتات ورسوم عبور",
+                "نقل وشحن", "أخرى"
+            )) return@mapNotNull null
+        val sample = normalizeExpenseText(example.description)
+        if (sample.isBlank()) return@mapNotNull null
+        if (input == sample) return category to 1.0
+        val sampleWords = sample.split(' ')
+        // Learn only from multi-word descriptions; a single common word is too ambiguous.
+        if (inputWords.size < 2 || sampleWords.size < 2) return@mapNotNull null
+        val matched = inputWords.count { word ->
+            sampleWords.any { candidate ->
+                word == candidate || (word.length >= 4 && candidate.length >= 4 &&
+                    editDistanceAtMost(word, candidate, 1) <= 1)
+            }
+        }
+        val score = matched.toDouble() / maxOf(inputWords.size, sampleWords.size)
+        if (score >= 0.8) category to score else null
+    }.sortedByDescending { it.second }
+
+    if (ranked.isEmpty()) return null
+    val best = ranked.first()
+    val conflicting = ranked.drop(1).firstOrNull {
+        it.first != best.first && best.second - it.second < 0.15
+    }
+    return if (conflicting == null) best.first else null
+}
+
+internal fun classifyExpense(
+    description: String,
+    learnedExamples: List<ExpenseLearningExample> = emptyList()
+): ExpenseClassification {
     val text = normalizeExpenseText(description)
     if (text.isBlank()) return ExpenseClassification("أخرى", true)
+    learnedCategory(description, learnedExamples)?.let {
+        return ExpenseClassification(it, false)
+    }
 
     // These descriptions are intentionally reviewed manually; don't infer a category from fragments.
     if (hasAnyPhrase(text, listOf("دخان", "إكرامية", "إكراميات", "اكراميه", "اكراميات"))) {
