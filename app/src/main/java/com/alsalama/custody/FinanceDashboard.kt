@@ -1005,6 +1005,17 @@ private fun ExpenseCategoryDetailsScreen(
                                     }
                                 }
                             }
+                        } else {
+                            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(vehicle.icon, fontSize = 27.sp)
+                                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                        Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("لا توجد مصروفات", color = FinanceMuted, fontSize = 12.sp)
+                                    }
+                                    Text("0 جنيه", color = FinanceGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                     val unassigned = rows.filter { statisticsVehicleForExpense(category, it) == null }
