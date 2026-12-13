@@ -170,13 +170,16 @@ internal fun classifyExpense(
             "تروسيكل", "مشوار", "تاكسي", "اجرة", "أجرة"
         ))) return ExpenseClassification("مواصلات وانتقالات", false)
 
-    // Specific purchased spare parts take priority over the machine name in the same description.
+    // Purchased spare parts and workshop consumables belong to production supplies,
+    // even when the description also names the machine they fit.
     if (hasAnyPhrase(text, listOf(
             "اويل سيل", "أويل سيل", "اويلسيل", "رولمان بلي", "رولمان بلى",
-            "كرسي بلية", "كرسي بليه", "جلبة", "جلبه"
-        ))) return ExpenseClassification("خامات", false)
+            "بلية", "بليه", "كرسي بلية", "كرسي بليه", "جلبة", "جلبه",
+            "قطع غيار", "مسمار", "مسامير", "صامولة", "صواميل", "سوست",
+            "سير", "شحم", "زرجينة", "زرجينه", "طنبورة", "طنبوره"
+        ))) return ExpenseClassification("مستلزمات إنتاج", false)
 
-    // Purchased workshop consumables/tools: keep them out of labor and raw-material buckets.
+    // Purchased workshop consumables/tools: not raw materials or labor.
     if (hasAnyPhrase(text, listOf(
             "سلك لحام", "بنسة لحام", "بنطه", "بنطة", "بنط", "اسطوانات القطعية",
             "اسطوانة القطعية", "اسطوانات التجليخ", "اسطوانة تجليخ", "ديسك",
@@ -198,13 +201,10 @@ internal fun classifyExpense(
 
     if (hasAnyPhrase(text, listOf(
             "خامة", "خامات", "صاج", "ملفوف", "ماسور", "مواسير", "ماسورة",
-            "زهر خام", "رولمان بلي", "رولمان بلى", "بلية", "بليه", "كرسي بلية",
-            "كرسي بليه", "جيربوكس", "جير بوكس", "موتور", "ماتور", "علب ومواسير",
-            "غربال", "لوح غربال", "خابور", "سير pvc", "سير", "كاتينة", "كاتينه",
-            "مسمار", "مسامير", "صامولة", "صواميل", "جويط", "جاويل", "كرسي",
-            "جلبة", "جلبه", "اويل سيل", "أويل سيل", "اويلسيل", "سوست", "شحم",
-            "خوص", "قطع غيار", "زرجينة", "زرجينه", "سيليكون", "سيلكون",
-            "قلب الخلاط", "صاج تيل", "يد استيم", "طنبورة", "طنبوره",
+            "زهر خام", "جيربوكس", "جير بوكس", "موتور", "ماتور", "علب ومواسير",
+            "غربال", "لوح غربال", "خابور", "سير pvc", "كاتينة", "كاتينه",
+            "جويط", "جاويل", "كرسي", "خوص", "سيليكون", "سيلكون",
+            "قلب الخلاط", "صاج تيل", "يد استيم",
             "ملفوف 90 ملي", "علبة", "علب"
         ))) return ExpenseClassification("خامات", false)
     if (hasAnyPhrase(text, listOf(
