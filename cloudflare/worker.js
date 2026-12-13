@@ -141,6 +141,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
     // Send a push notification after the app confirms that an event was saved.
     // The Firebase ID token is validated by Firestore itself before it is trusted.
     if (url.pathname === "/notify" && request.method === "POST") {
+      console.log({ event: "notify_started", method: request.method });
       try {
         const authHeader = request.headers.get("Authorization") || "";
         const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -161,7 +162,10 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         // Firestore validates the Firebase ID token and enforces the existing employee rules.
         const eventUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${documentId}`;
         const eventResponse = await fetch(eventUrl, { headers: { Authorization: `Bearer ${idToken}` } });
-        if (!eventResponse.ok) return json({ error: "event_not_accessible" }, 403);
+        if (!eventResponse.ok) {
+          console.error({ event: "notify_event_read_failed", status: eventResponse.status });
+          return json({ error: "event_not_accessible" }, 403);
+        }
         const eventDoc = await eventResponse.json();
         const fields = eventDoc.fields || {};
         const employeeName = (fields.employeeName?.stringValue || "").trim();
@@ -204,7 +208,10 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
             headers: { "content-type": "application/x-www-form-urlencoded" },
             body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
           });
-          if (!oauthResponse.ok) return json({ error: "google_auth_failed" }, 502);
+          if (!oauthResponse.ok) {
+            console.error({ event: "notify_google_auth_failed", status: oauthResponse.status });
+            return json({ error: "google_auth_failed" }, 502);
+          }
           const oauth = await oauthResponse.json();
           globalThis.__salamaGoogleToken = { value: oauth.access_token, exp: now + Number(oauth.expires_in || 3600) };
         }
@@ -212,13 +219,19 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
 
         const tokenListUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/device_tokens?pageSize=100`;
         const tokenResponse = await fetch(tokenListUrl, { headers: { Authorization: `Bearer ${googleToken}` } });
-        if (!tokenResponse.ok) return json({ error: "token_lookup_failed" }, 502);
+        if (!tokenResponse.ok) {
+          console.error({ event: "notify_token_lookup_failed", status: tokenResponse.status });
+          return json({ error: "token_lookup_failed" }, 502);
+        }
         const tokenData = await tokenResponse.json();
         const deviceTokens = (tokenData.documents || [])
           .filter(doc => recipients.includes(doc.fields?.employeeName?.stringValue))
           .map(doc => doc.fields?.token?.stringValue)
           .filter(Boolean);
-        if (!deviceTokens.length) return json({ ok: true, sent: 0, reason: "no_registered_devices" });
+        if (!deviceTokens.length) {
+          console.warn({ event: "notify_no_registered_devices", recipients });
+          return json({ ok: true, sent: 0, reason: "no_registered_devices" });
+        }
 
         const amount = Number(fields.amount?.doubleValue ?? fields.amount?.integerValue ?? 0);
         let title = "مصنع السلامة";
@@ -235,6 +248,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         }
 
         let sent = 0;
+        let failed = 0;
         for (const token of deviceTokens) {
           const fcmResponse = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
             method: "POST",
@@ -246,10 +260,24 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
               android: { priority: "HIGH", notification: { channel_id: "salama_updates", sound: "default" } }
             } })
           });
-          if (fcmResponse.ok) sent++;
+          if (fcmResponse.ok) {
+            sent++;
+          } else {
+            failed++;
+            let fcmError = {};
+            try { fcmError = await fcmResponse.json(); } catch {}
+            console.error({
+              event: "notify_fcm_rejected",
+              httpStatus: fcmResponse.status,
+              errorStatus: fcmError.error?.status || "UNKNOWN",
+              errorCode: fcmError.error?.details?.[0]?.errorCode || "UNKNOWN"
+            });
+          }
         }
-        return json({ ok: true, sent, recipients: recipients.length });
-      } catch {
+        console.log({ event: "notify_finished", sent, failed, matchedDevices: deviceTokens.length, recipientCount: recipients.length });
+        return json({ ok: failed === 0, sent, failed, recipients: recipients.length });
+      } catch (error) {
+        console.error({ event: "notify_unhandled_error", errorName: error?.name || "Error" });
         return json({ error: "notification_send_failed" }, 500);
       }
     }
