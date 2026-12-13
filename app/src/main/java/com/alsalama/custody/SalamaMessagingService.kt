@@ -1,0 +1,118 @@
+package com.alsalama.custody
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val SALAMA_CHANNEL_ID = "salama_updates"
+private const val SALAMA_WORKER_URL = "https://alsalama-auth.amrsamy6000.workers.dev/notify"
+
+class SalamaMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        SalamaPush.registerToken(token)
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+        val title = message.notification?.title ?: message.data["title"] ?: "مصنع السلامة"
+        val body = message.notification?.body ?: message.data["body"] ?: "لديك تحديث جديد."
+        SalamaPush.showNotification(this, title, body)
+    }
+}
+
+internal object SalamaPush {
+    fun registerCurrentDevice() {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token -> registerToken(token) }
+    }
+
+    fun registerToken(token: String) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        user.getIdToken(false).addOnSuccessListener { result ->
+            val employeeName = result.claims["employee_name"] as? String ?: return@addOnSuccessListener
+            val data = mapOf(
+                "token" to token,
+                "employeeName" to employeeName,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            FirebaseFirestore.getInstance().collection("device_tokens")
+                .document(token).set(data, SetOptions.merge())
+        }
+    }
+
+    fun notifyEvent(eventType: String, documentId: String) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        user.getIdToken(false).addOnSuccessListener { result ->
+            val idToken = result.token ?: return@addOnSuccessListener
+            Thread {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(SALAMA_WORKER_URL).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 10000
+                        readTimeout = 15000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                        setRequestProperty("Authorization", "Bearer $idToken")
+                    }
+                    val payload = JSONObject()
+                        .put("eventType", eventType)
+                        .put("documentId", documentId)
+                        .toString()
+                    connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    // Notification delivery is best-effort and never changes the saved transaction.
+                    connection.responseCode
+                } catch (_: Exception) {
+                } finally {
+                    connection?.disconnect()
+                }
+            }.start()
+        }
+    }
+
+    fun showNotification(context: android.content.Context, title: String, body: String) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                SALAMA_CHANNEL_ID, "تحديثات العهد والمصروفات", NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "إشعارات المصروفات وتمويل وتصفية العهد" }
+            manager.createNotificationChannel(channel)
+        }
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val pendingIntent = launchIntent?.let {
+            PendingIntent.getActivity(
+                context, 0, it,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+            )
+        }
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, SALAMA_CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
+        }.setSmallIcon(R.drawable.ic_launcher_salama)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setDefaults(Notification.DEFAULT_ALL)
+            .build()
+        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+    }
+}
