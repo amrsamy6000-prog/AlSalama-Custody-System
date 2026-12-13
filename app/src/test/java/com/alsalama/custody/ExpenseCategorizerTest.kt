@@ -80,4 +80,13 @@ class ExpenseCategorizerTest {
         assertEquals("أخرى", classifyExpense("شراء زيت").category)
     }
 
+    @Test fun managerApprovedDescriptionsTeachFutureClassifications() {
+        val examples = listOf(
+            ExpenseLearningExample("شراء رولمان بلي للموتور", "خامات"),
+            ExpenseLearningExample("مصنعية لحام قاعدة الموتور", "تشغيل ومصنعية")
+        )
+        assertEquals("خامات", classifyExpense("شراء رلمان بلي للموتور", examples).category)
+        assertEquals("تشغيل ومصنعية", classifyExpense("مصنعية لحام قاعدة الموتور", examples).category)
+    }
+
 }
