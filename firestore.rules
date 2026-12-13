@@ -67,6 +67,20 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Worker names are master data, separate from financial advance records.
+    // Only Amr and Abdullah can add names from the worker-advance entry screen.
+    match /worker_advance_workers/{workerId} {
+      allow read: if isVerifiedEmployee();
+      allow create: if isVerifiedEmployee()
+        && request.auth.token.employee_name in ['عمرو سامي', 'عمرو', 'عبدالله', 'عبدالله ممدوح']
+        && request.resource.data.keys().hasAll(['workerName', 'createdBy', 'createdAt'])
+        && request.resource.data.workerName is string
+        && request.resource.data.workerName.size() > 0
+        && request.resource.data.createdBy is string
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
     match /worker_advances/{advanceId} {
       allow read: if isVerifiedEmployee();
       allow create: if isVerifiedEmployee()
