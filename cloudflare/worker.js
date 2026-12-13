@@ -170,7 +170,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         if (!employeeName || !createdBy) return json({ error: "invalid_event" }, 400);
 
         // Decode claims only after Firestore has accepted the ID token.
-        const tokenPayload = JSON.parse(atob(idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        const encodedPayload = idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const tokenPayload = JSON.parse(atob(encodedPayload + "=".repeat((4 - encodedPayload.length % 4) % 4)));
         const callerName = tokenPayload.employee_name || "";
         if (!callerName || createdBy !== callerName) return json({ error: "event_owner_mismatch" }, 403);
         if (eventType === "funding" && fields.type?.stringValue !== "funding") return json({ error: "invalid_event" }, 400);
