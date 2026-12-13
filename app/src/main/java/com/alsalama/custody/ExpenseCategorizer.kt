@@ -95,7 +95,7 @@ private fun learnedCategory(
             )) return@mapNotNull null
         val sample = normalizeExpenseText(example.description)
         if (sample.isBlank()) return@mapNotNull null
-        if (input == sample) return category to 1.0
+        if (input == sample) return@mapNotNull category to 1.0
         val sampleWords = sample.split(' ')
         // Learn only from multi-word descriptions; a single common word is too ambiguous.
         if (inputWords.size < 2 || sampleWords.size < 2) return@mapNotNull null
