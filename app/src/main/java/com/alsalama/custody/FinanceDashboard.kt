@@ -555,9 +555,11 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                                     "createdAtLocal" to Date(),
                                     "status" to "active"
                                 )
+                                val movementId = UUID.randomUUID().toString()
                                 FirebaseFirestore.getInstance().collection("custody_transactions")
-                                    .document(UUID.randomUUID().toString()).set(movement)
+                                    .document(movementId).set(movement)
                                     .addOnSuccessListener {
+                                        SalamaPush.notifyEvent("funding", movementId)
                                         saving = false
                                         success = true
                                         message = "تم تمويل عهدة $selectedPerson بمبلغ ${financeMoney(value)} جنيه بنجاح."
