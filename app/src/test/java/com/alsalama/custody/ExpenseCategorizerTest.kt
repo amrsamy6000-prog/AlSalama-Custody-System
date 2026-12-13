@@ -65,4 +65,19 @@ class ExpenseCategorizerTest {
             assertTrue(result.needsManagerReview)
         }
     }
+    @Test fun arabicTyposAndSpellingVariantsAreRecognized() {
+        listOf("رلمان بلي للموتور", "رولمان بلى", "رولمان بلي").forEach {
+            assertEquals("خامات", classifyExpense(it).category)
+        }
+        assertEquals("وقود", classifyExpense("بزين عربية النقل").category)
+        assertEquals("صيانة سيارات", classifyExpense("صيانه موتور السياره").category)
+        assertEquals("خامات", classifyExpense("مساميرر وصواميل").category)
+        assertEquals("تشغيل ومصنعية", classifyExpense("مصنعيه لحام").category)
+    }
+
+    @Test fun shortWordsAreNotFuzzyMatchedInsideUnrelatedDescriptions() {
+        assertEquals("أخرى", classifyExpense("شراء بندقية").category)
+        assertEquals("أخرى", classifyExpense("شراء زيت").category)
+    }
+
 }
