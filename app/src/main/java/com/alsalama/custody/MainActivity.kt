@@ -468,13 +468,16 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
         return
     }
 
-    if (isRegularEmployee) {
+    // Amr and Abdullah must retain the same simple landing screen as regular employees.
+    // Their quick worker-advance action and professional-mode entry are part of this home screen.
+    if (isRegularEmployee || isAdminManager) {
         if (!professionalMode) {
             ExpenseQuickEntryScreen(
                 account = account,
                 onProfessional = { professionalMode = true },
                 allowBeneficiarySelection = false,
-                onSignOut = onSignOut
+                onSignOut = onSignOut,
+                onQuickAdvance = { showQuickAdvance = true }
             )
         } else {
             PersonExpensesScreen(
