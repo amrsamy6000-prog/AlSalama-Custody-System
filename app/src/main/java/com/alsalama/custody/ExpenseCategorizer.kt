@@ -170,6 +170,12 @@ internal fun classifyExpense(
             "تروسيكل", "مشوار", "تاكسي", "اجرة", "أجرة"
         ))) return ExpenseClassification("مواصلات وانتقالات", false)
 
+    // Specific purchased spare parts take priority over the machine name in the same description.
+    if (hasAnyPhrase(text, listOf(
+            "اويل سيل", "أويل سيل", "اويلسيل", "رولمان بلي", "رولمان بلى",
+            "كرسي بلية", "كرسي بليه", "جلبة", "جلبه"
+        ))) return ExpenseClassification("خامات", false)
+
     // Purchased workshop consumables/tools: keep them out of labor and raw-material buckets.
     if (hasAnyPhrase(text, listOf(
             "سلك لحام", "بنسة لحام", "بنطه", "بنطة", "بنط", "اسطوانات القطعية",
