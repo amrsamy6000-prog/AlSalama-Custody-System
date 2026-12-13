@@ -1,3 +1,4 @@
+// Push notifications are sent only after the corresponding Firestore write succeeds.
 package com.alsalama.custody
 
 import android.app.Notification
