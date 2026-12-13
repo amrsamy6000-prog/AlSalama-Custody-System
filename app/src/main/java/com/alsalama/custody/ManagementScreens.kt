@@ -484,6 +484,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
             batch.set(db.collection("custody_periods").document(periodId), periodData)
             batch.commit()
                 .addOnSuccessListener {
+                    SalamaPush.notifyEvent("settlement", periodId)
                     saving = false
                     settlementCompleted = true
                     message = null
