@@ -890,6 +890,68 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
 
     }
 
+    if (showMonthPicker) {
+        AlertDialog(
+            onDismissRequest = { showMonthPicker = false },
+            title = {
+                Text("اختيار الشهر", color = FinanceDark, fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                Column {
+                    Text("السنة", color = FinanceMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(7.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            selectedYear = (selectedYear - 1).coerceAtLeast(2000)
+                            yearInput = selectedYear.toString()
+                        }) { Text("−", fontSize = 23.sp, color = FinanceGreen) }
+                        Text(selectedYear.toString(), color = FinanceDark, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        TextButton(onClick = {
+                            selectedYear = (selectedYear + 1).coerceAtMost(2100)
+                            yearInput = selectedYear.toString()
+                        }) { Text("+", fontSize = 23.sp, color = FinanceGreen) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("رقم الشهر", color = FinanceMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    (1..12).chunked(3).forEach { monthRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            monthRow.forEach { monthNumber ->
+                                val selected = selectedMonth == monthNumber
+                                Button(
+                                    onClick = {
+                                        selectedMonth = monthNumber
+                                        showMonthPicker = false
+                                    },
+                                    modifier = Modifier.weight(1f).height(45.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selected) FinanceDark else Color(0xFFE6F1EC),
+                                        contentColor = if (selected) Color.White else FinanceDark
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(monthNumber.toString(), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(7.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMonthPicker = false }) {
+                    Text("إغلاق", color = FinanceGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+}
+
 @Composable
 private fun ExpenseCategoryDetailsScreen(
     category: String,
@@ -980,64 +1042,3 @@ private fun ExpenseCategoryDetailsScreen(
     }
 }
 
-    if (showMonthPicker) {
-        AlertDialog(
-            onDismissRequest = { showMonthPicker = false },
-            title = {
-                Text("اختيار الشهر", color = FinanceDark, fontWeight = FontWeight.ExtraBold)
-            },
-            text = {
-                Column {
-                    Text("السنة", color = FinanceMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(7.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = {
-                            selectedYear = (selectedYear - 1).coerceAtLeast(2000)
-                            yearInput = selectedYear.toString()
-                        }) { Text("−", fontSize = 23.sp, color = FinanceGreen) }
-                        Text(selectedYear.toString(), color = FinanceDark, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                        TextButton(onClick = {
-                            selectedYear = (selectedYear + 1).coerceAtMost(2100)
-                            yearInput = selectedYear.toString()
-                        }) { Text("+", fontSize = 23.sp, color = FinanceGreen) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("رقم الشهر", color = FinanceMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    (1..12).chunked(3).forEach { monthRow ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            monthRow.forEach { monthNumber ->
-                                val selected = selectedMonth == monthNumber
-                                Button(
-                                    onClick = {
-                                        selectedMonth = monthNumber
-                                        showMonthPicker = false
-                                    },
-                                    modifier = Modifier.weight(1f).height(45.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (selected) FinanceDark else Color(0xFFE6F1EC),
-                                        contentColor = if (selected) Color.White else FinanceDark
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(monthNumber.toString(), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(7.dp))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showMonthPicker = false }) {
-                    Text("إغلاق", color = FinanceGreen, fontWeight = FontWeight.Bold)
-                }
-            },
-            containerColor = Color.White
-        )
-    }
-}
