@@ -137,6 +137,122 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
       return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
+
+    // Send a push notification after the app confirms that an event was saved.
+    // The Firebase ID token is validated by Firestore itself before it is trusted.
+    if (url.pathname === "/notify" && request.method === "POST") {
+      try {
+        const authHeader = request.headers.get("Authorization") || "";
+        const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        if (!idToken) return json({ error: "unauthorized" }, 401);
+        const body = await request.json();
+        const eventType = body?.eventType;
+        const documentId = typeof body?.documentId === "string" ? body.documentId : "";
+        const collections = { expense: "expenses", funding: "custody_transactions", settlement: "custody_periods" };
+        const collection = collections[eventType];
+        if (!collection || !/^[a-zA-Z0-9_-]{1,128}$/.test(documentId)) return json({ error: "invalid_request" }, 400);
+
+        const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
+        const projectId = serviceAccount.project_id;
+        if (!projectId || !serviceAccount.client_email || !serviceAccount.private_key) {
+          return json({ error: "server_configuration_error" }, 500);
+        }
+
+        // Firestore validates the Firebase ID token and enforces the existing employee rules.
+        const eventUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${documentId}`;
+        const eventResponse = await fetch(eventUrl, { headers: { Authorization: `Bearer ${idToken}` } });
+        if (!eventResponse.ok) return json({ error: "event_not_accessible" }, 403);
+        const eventDoc = await eventResponse.json();
+        const fields = eventDoc.fields || {};
+        const employeeName = (fields.employeeName?.stringValue || "").trim();
+        const createdBy = (fields.createdBy?.stringValue || "").trim();
+        const eventEmployee = (fields.employeeName?.stringValue || "").trim();
+        if (!employeeName || !createdBy) return json({ error: "invalid_event" }, 400);
+
+        // Decode claims only after Firestore has accepted the ID token.
+        const tokenPayload = JSON.parse(atob(idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        const callerName = tokenPayload.employee_name || "";
+        if (!callerName || createdBy !== callerName) return json({ error: "event_owner_mismatch" }, 403);
+        if (eventType === "funding" && fields.type?.stringValue !== "funding") return json({ error: "invalid_event" }, 400);
+        if (eventType === "settlement" && callerName !== "سامي هنداوي") return json({ error: "forbidden" }, 403);
+
+        let recipients = [];
+        if (eventType === "expense") recipients = ["سامي هنداوي", "عمرو سامي", "عبدالله"];
+        if (eventType === "funding") recipients = [eventEmployee];
+        if (eventType === "settlement") recipients = ["سامي هنداوي", eventEmployee];
+        recipients = [...new Set(recipients)];
+
+        // Obtain a short-lived Google access token. Cache it in this Worker isolate.
+        const now = Math.floor(Date.now() / 1000);
+        if (!globalThis.__salamaGoogleToken || globalThis.__salamaGoogleToken.exp <= now + 60) {
+          const assertionHeader = encodeJson({ alg: "RS256", typ: "JWT", ...(serviceAccount.private_key_id ? { kid: serviceAccount.private_key_id } : {}) });
+          const assertionPayload = encodeJson({
+            iss: serviceAccount.client_email,
+            scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+            aud: "https://oauth2.googleapis.com/token",
+            iat: now,
+            exp: now + 3600
+          });
+          const unsigned = assertionHeader + "." + assertionPayload;
+          const signingKey = await crypto.subtle.importKey("pkcs8", pemToBytes(serviceAccount.private_key),
+            { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+          const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", signingKey, new TextEncoder().encode(unsigned));
+          const assertion = unsigned + "." + base64Url(signature);
+          const oauthResponse = await fetch("https://oauth2.googleapis.com/token", {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
+          });
+          if (!oauthResponse.ok) return json({ error: "google_auth_failed" }, 502);
+          const oauth = await oauthResponse.json();
+          globalThis.__salamaGoogleToken = { value: oauth.access_token, exp: now + Number(oauth.expires_in || 3600) };
+        }
+        const googleToken = globalThis.__salamaGoogleToken.value;
+
+        const tokenListUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/device_tokens?pageSize=100`;
+        const tokenResponse = await fetch(tokenListUrl, { headers: { Authorization: `Bearer ${googleToken}` } });
+        if (!tokenResponse.ok) return json({ error: "token_lookup_failed" }, 502);
+        const tokenData = await tokenResponse.json();
+        const deviceTokens = (tokenData.documents || [])
+          .filter(doc => recipients.includes(doc.fields?.employeeName?.stringValue))
+          .map(doc => doc.fields?.token?.stringValue)
+          .filter(Boolean);
+        if (!deviceTokens.length) return json({ ok: true, sent: 0, reason: "no_registered_devices" });
+
+        const amount = Number(fields.amount?.doubleValue ?? fields.amount?.integerValue ?? 0);
+        let title = "مصنع السلامة";
+        let message = "تم تسجيل حركة جديدة.";
+        if (eventType === "expense") {
+          title = "مصروف جديد";
+          message = `تم تسجيل مصروف ${employeeName} بقيمة ${amount.toLocaleString("en-US")} جنيه.`;
+        } else if (eventType === "funding") {
+          title = "تمويل عهدة";
+          message = `تم تمويل عهدتك بمبلغ ${amount.toLocaleString("en-US")} جنيه.`;
+        } else {
+          title = "تصفية عهدة";
+          message = `تمت تصفية عهدة ${employeeName} بنجاح.`;
+        }
+
+        let sent = 0;
+        for (const token of deviceTokens) {
+          const fcmResponse = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${googleToken}`, "content-type": "application/json" },
+            body: JSON.stringify({ message: {
+              token,
+              notification: { title, body: message },
+              data: { eventType, documentId },
+              android: { priority: "HIGH", notification: { channel_id: "salama_updates", sound: "default" } }
+            } })
+          });
+          if (fcmResponse.ok) sent++;
+        }
+        return json({ ok: true, sent, recipients: recipients.length });
+      } catch {
+        return json({ error: "notification_send_failed" }, 500);
+      }
+    }
+
     if (url.pathname !== "/login" || request.method !== "POST") {
       return json({ error: "not_found" }, 404);
     }
