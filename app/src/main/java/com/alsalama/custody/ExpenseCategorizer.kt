@@ -147,7 +147,7 @@ internal fun classifyExpense(
             "زيت فتيس", "زيت فرامل", "زيت باور", "زيت سيارات"
         ))) return ExpenseClassification("صيانة سيارات", false)
 
-    if (hasAnyPhrase(text, listOf("بنزين", "سولار", "وقود", "تنك بنزين"))) {
+    if (hasAnyPhrase(text, listOf("بنزين", "سولار", "جاز", "وقود", "تنك بنزين"))) {
         return ExpenseClassification("وقود", false)
     }
 
@@ -157,7 +157,7 @@ internal fun classifyExpense(
         ))) return ExpenseClassification("مأكولات ومشروبات", false)
 
     if (hasAnyPhrase(text, listOf(
-            "كارتة", "كرتة", "كارتات", "كرتات", "بوابة", "ميزان جيش",
+            "كارتة", "كرتة", "كارتا", "كارتات", "كرتات", "بوابة", "ميزان",
             "مرور", "رسوم دخول", "صحراوي", "رسوم عبور", "كارت عبور"
         ))) return ExpenseClassification("كارتات ورسوم عبور", false)
 
