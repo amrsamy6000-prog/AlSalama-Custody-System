@@ -973,15 +973,17 @@ private fun ExpenseCategoryDetailsScreen(
                 Text(statisticsMonthLabel(selectedYear, selectedMonth), color = FinanceMuted, fontSize = 12.sp)
             }
             Text(category, color = FinanceDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("تفاصيل مصروفات الشهر", color = FinanceMuted, fontSize = 12.sp)
-            Spacer(Modifier.height(12.dp))
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = FinanceDark)) {
-                Column(Modifier.padding(15.dp)) {
-                    Text("الإجمالي", color = Color(0xFFD7E9E0), fontSize = 13.sp)
-                    Text("${statisticsMoney(total)} جنيه", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            if (category != "وقود") {
+                Text("تفاصيل مصروفات الشهر", color = FinanceMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = FinanceDark)) {
+                    Column(Modifier.padding(15.dp)) {
+                        Text("الإجمالي", color = Color(0xFFD7E9E0), fontSize = 13.sp)
+                        Text("${statisticsMoney(total)} جنيه", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
             when (category) {
                 "وقود", "صيانة سيارات", "كارتات ورسوم عبور" -> {
                     StatisticsVehicles.forEach { vehicle ->
