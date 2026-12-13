@@ -112,6 +112,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /device_tokens/{tokenId} {
+      allow read: if false;
+      allow create, update: if isVerifiedEmployee()
+        && request.resource.data.employeeName == request.auth.token.employee_name
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20;
+      allow delete: if isVerifiedEmployee()
+        && resource.data.employeeName == request.auth.token.employee_name;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
