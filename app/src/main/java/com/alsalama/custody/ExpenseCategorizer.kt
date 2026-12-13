@@ -1,6 +1,7 @@
 package com.alsalama.custody
 
 import java.util.Locale
+import kotlin.math.abs
 
 internal data class ExpenseClassification(
     val category: String,
@@ -11,27 +12,73 @@ private fun normalizeExpenseText(input: String): String {
     val normalized = input.trim().lowercase(Locale.ROOT)
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         .replace("ى", "ي").replace("ة", "ه")
-    return normalized.replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .replace("ؤ", "و").replace("ئ", "ي")
+        .replace("ـ", "")
+    return normalized.replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
         .trim().replace(Regex("\\s+"), " ")
 }
 
+/** Levenshtein distance with an early exit once the allowed typo budget is exceeded. */
+private fun editDistanceAtMost(left: String, right: String, limit: Int): Int {
+    if (abs(left.length - right.length) > limit) return limit + 1
+    var previous = IntArray(right.length + 1) { it }
+    var current = IntArray(right.length + 1)
+    for (i in 1..left.length) {
+        current[0] = i
+        var rowMinimum = current[0]
+        for (j in 1..right.length) {
+            val cost = if (left[i - 1] == right[j - 1]) 0 else 1
+            current[j] = minOf(
+                previous[j] + 1,
+                current[j - 1] + 1,
+                previous[j - 1] + cost
+            )
+            rowMinimum = minOf(rowMinimum, current[j])
+        }
+        if (rowMinimum > limit) return limit + 1
+        val swap = previous
+        previous = current
+        current = swap
+    }
+    return previous[right.length]
+}
+
+private fun tokenMatches(actual: String, expected: String): Boolean {
+    if (actual == expected) return true
+    // Avoid fuzzy matching short/common words such as "بن" or "زيت".
+    if (expected.length < 4 || actual.length < 4) return false
+    val allowedErrors = if (expected.length >= 8) 2 else 1
+    return editDistanceAtMost(actual, expected, allowedErrors) <= allowedErrors
+}
+
+/**
+ * Matches complete words and short phrases, while tolerating common Arabic spelling variants
+ * and one/two-character typing mistakes. It deliberately does not use substring matching,
+ * which caused unrelated descriptions to be classified by fragments of words.
+ */
 private fun hasAnyPhrase(text: String, phrases: List<String>): Boolean {
-    val padded = " $text "
+    val words = text.split(' ').filter { it.isNotBlank() }
     return phrases.any { phrase ->
-        val normalizedPhrase = normalizeExpenseText(phrase)
-        normalizedPhrase.isNotEmpty() && padded.contains(" $normalizedPhrase ")
+        val expected = normalizeExpenseText(phrase).split(' ').filter { it.isNotBlank() }
+        expected.isNotEmpty() && expected.size <= words.size &&
+            (0..(words.size - expected.size)).any { start ->
+                expected.indices.all { offset ->
+                    tokenMatches(words[start + offset], expected[offset])
+                }
+            }
     }
 }
 
 /**
- * Classifies the real expense descriptions used at AlSalama.
- * Unknown or ambiguous descriptions are kept under "أخرى" for manager review.
+ * Classifies AlSalama expense descriptions using normalized Arabic words and typo-tolerant
+ * phrase matching. Ambiguous and unknown descriptions remain reviewable instead of guessing.
  */
 internal fun classifyExpense(description: String): ExpenseClassification {
     val text = normalizeExpenseText(description)
     if (text.isBlank()) return ExpenseClassification("أخرى", true)
 
-    // Only the ten approved categories are used. Unknown descriptions stay in Other for review.
+    // These descriptions are intentionally reviewed manually; don't infer a category from fragments.
     if (hasAnyPhrase(text, listOf("دخان", "إكرامية", "إكراميات", "اكراميه", "اكراميات"))) {
         return ExpenseClassification("أخرى", true)
     }
@@ -39,6 +86,16 @@ internal fun classifyExpense(description: String): ExpenseClassification {
     if (hasAnyPhrase(text, listOf("مصروف السادات", "مصروفات السادات", "مصنعية محمد النمس"))) {
         return ExpenseClassification("أخرى", true)
     }
+
+    // Specific vehicle consumables are checked before generic material/fuel keywords.
+    if (hasAnyPhrase(text, listOf(
+            "صيانة", "صيانه", "خرط", "طنابير", "تيل فرامل", "تيل",
+            "مساعد", "عفشة", "عفشه", "ميكانيكي", "كهرباء السيارة",
+            "كهرباء السياره", "زجاج السيارة", "زجاج السياره", "زجاج أمامي",
+            "زجاج امامي", "غسيل السيارة", "غسيل السياره", "لمبة ليد للسيارة",
+            "لمبه ليد للسياره", "كوتش كبلان", "زيت محرك", "زيت موتور",
+            "زيت فتيس", "زيت فرامل", "زيت باور", "زيت سيارات"
+        ))) return ExpenseClassification("صيانة سيارات", false)
 
     if (hasAnyPhrase(text, listOf("بنزين", "سولار", "وقود", "تنك بنزين"))) {
         return ExpenseClassification("وقود", false)
@@ -64,15 +121,6 @@ internal fun classifyExpense(description: String): ExpenseClassification {
         ))) return ExpenseClassification("مواصلات وانتقالات", false)
 
     if (hasAnyPhrase(text, listOf(
-            "صيانة", "صيانه", "خرط", "طنابير", "تيل فرامل", "تيل",
-            "مساعد", "عفشة", "عفشه", "ميكانيكي", "كهرباء السيارة",
-            "كهرباء السياره", "زجاج السيارة", "زجاج السياره", "زجاج أمامي",
-            "زجاج امامي", "غسيل السيارة", "غسيل السياره", "لمبة ليد للسيارة",
-            "لمبه ليد للسياره", "كوتش كبلان", "زيت محرك", "زيت موتور",
-            "زيت فتيس", "زيت فرامل", "زيت باور", "زيت سيارات"
-        ))) return ExpenseClassification("صيانة سيارات", false)
-
-    if (hasAnyPhrase(text, listOf(
             "مصنعية", "مصنعيات", "تشغيل", "لحام", "تقطيع", "تجميع",
             "تركيب", "فك وتركيب", "اجر صنايعي", "أجر صنايعي"
         ))) return ExpenseClassification("تشغيل ومصنعية", false)
@@ -80,7 +128,8 @@ internal fun classifyExpense(description: String): ExpenseClassification {
     if (hasAnyPhrase(text, listOf(
             "خامة", "خامات", "ماسور", "جلب", "كاتينة", "كاتينه", "مسامير",
             "صواميل", "زرجينة", "زرجينه", "سيليكون", "سيلكون", "سوست",
-            "شحم", "خوص", "قطع غيار", "قلب الخلاط", "صاج تيل", "يد استيم"
+            "شحم", "خوص", "قطع غيار", "رولمان بلي", "رولمان بلى",
+            "قلب الخلاط", "صاج تيل", "يد استيم"
         ))) return ExpenseClassification("خامات", false)
 
     if (hasAnyPhrase(text, listOf(
