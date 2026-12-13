@@ -177,7 +177,18 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         const encodedPayload = idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
         const tokenPayload = JSON.parse(atob(encodedPayload + "=".repeat((4 - encodedPayload.length % 4) % 4)));
         const callerName = tokenPayload.employee_name || "";
-        if (!callerName || createdBy !== callerName) return json({ error: "event_owner_mismatch" }, 403);
+        if (!callerName || createdBy !== callerName) {
+          console.error({
+            event: "notify_owner_mismatch",
+            eventType,
+            callerNamePresent: Boolean(callerName),
+            createdByPresent: Boolean(createdBy),
+            namesMatch: Boolean(callerName) && createdBy === callerName,
+            callerName,
+            createdBy
+          });
+          return json({ error: "event_owner_mismatch" }, 403);
+        }
         if (eventType === "funding" && fields.type?.stringValue !== "funding") return json({ error: "invalid_event" }, 400);
         if (eventType === "settlement" && callerName !== "سامي هنداوي") return json({ error: "forbidden" }, 403);
 
