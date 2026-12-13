@@ -55,7 +55,7 @@ class ExpenseCategorizerTest {
         assertEquals("مأكولات ومشروبات", classifyExpense("قهوة على الطريق").category)
         assertEquals("صيانة سيارات", classifyExpense("خرط طنابير الفيرنا").category)
         assertEquals("تشغيل ومصنعية", classifyExpense("مصنعية مخرطة وفريزة").category)
-        assertEquals("خامات", classifyExpense("مسامير وصواميل لمساحات الخلاط").category)
+        assertEquals("مستلزمات إنتاج", classifyExpense("مسامير وصواميل لمساحات الخلاط").category)
     }
 
     @Test fun ambiguousDescriptionsStayInOtherForManagerReview() {
@@ -67,11 +67,11 @@ class ExpenseCategorizerTest {
     }
     @Test fun arabicTyposAndSpellingVariantsAreRecognized() {
         listOf("رلمان بلي للموتور", "رولمان بلى", "رولمان بلي").forEach {
-            assertEquals("خامات", classifyExpense(it).category)
+            assertEquals("مستلزمات إنتاج", classifyExpense(it).category)
         }
         assertEquals("وقود", classifyExpense("بزين عربية النقل").category)
         assertEquals("صيانة سيارات", classifyExpense("صيانه موتور السياره").category)
-        assertEquals("خامات", classifyExpense("مساميرر وصواميل").category)
+        assertEquals("مستلزمات إنتاج", classifyExpense("مساميرر وصواميل").category)
         assertEquals("تشغيل ومصنعية", classifyExpense("مصنعيه لحام").category)
     }
 
@@ -82,10 +82,10 @@ class ExpenseCategorizerTest {
 
     @Test fun managerApprovedDescriptionsTeachFutureClassifications() {
         val examples = listOf(
-            ExpenseLearningExample("شراء رولمان بلي للموتور", "خامات"),
+            ExpenseLearningExample("شراء رولمان بلي للموتور", "مستلزمات إنتاج"),
             ExpenseLearningExample("مصنعية لحام قاعدة الموتور", "تشغيل ومصنعية")
         )
-        assertEquals("خامات", classifyExpense("شراء رلمان بلي للموتور", examples).category)
+        assertEquals("مستلزمات إنتاج", classifyExpense("شراء رلمان بلي للموتور", examples).category)
         assertEquals("تشغيل ومصنعية", classifyExpense("مصنعية لحام قاعدة الموتور", examples).category)
     }
 
