@@ -87,11 +87,10 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
 
     DisposableEffect(Unit) {
         val registration = FirebaseFirestore.getInstance()
-            .collection("worker_advances")
+            .collection("worker_advance_workers")
             .addSnapshotListener { snapshot, _ ->
                 if (snapshot != null) {
                     val savedNames = snapshot.documents
-                        .filter { it.getString("recordType") == "worker_name" }
                         .mapNotNull { it.getString("workerName")?.trim()?.takeIf(String::isNotEmpty) }
                     workers = (listOf("حلاوة", "ياسين", "عبده ياسر") + savedNames)
                         .distinctBy { it.lowercase(Locale.ROOT) }
@@ -217,9 +216,13 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                             showAddWorker = false
                         } else {
                             addingWorker = true
-                            val doc = FirebaseFirestore.getInstance().collection("worker_advances")
-                                .document("worker_name_" + UUID.randomUUID().toString())
-                            doc.set(mapOf("recordType" to "worker_name", "workerName" to name))
+                            val doc = FirebaseFirestore.getInstance().collection("worker_advance_workers")
+                                .document(UUID.randomUUID().toString())
+                            doc.set(mapOf(
+                                "workerName" to name,
+                                "createdBy" to createdBy,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            ))
                                 .addOnSuccessListener {
                                     workers = workers + name
                                     worker = name
