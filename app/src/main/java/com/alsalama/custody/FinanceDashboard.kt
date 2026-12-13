@@ -970,7 +970,9 @@ private fun ExpenseCategoryDetailsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("رجوع", color = FinanceGreen, fontWeight = FontWeight.Bold) }
                 Spacer(Modifier.weight(1f))
-                Text(statisticsMonthLabel(selectedYear, selectedMonth), color = FinanceMuted, fontSize = 12.sp)
+                if (category != "وقود") {
+                    Text(statisticsMonthLabel(selectedYear, selectedMonth), color = FinanceMuted, fontSize = 12.sp)
+                }
             }
             Text(category, color = FinanceDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
             if (category != "وقود") {
