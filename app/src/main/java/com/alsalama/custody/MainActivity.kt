@@ -695,7 +695,24 @@ private fun ExpenseQuickEntryScreen(
     var isPendingSync by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
     var feedbackAnimationKey by remember { mutableStateOf(0) }
+    var learnedExpenseExamples by remember { mutableStateOf<List<ExpenseLearningExample>>(emptyList()) }
     val feedbackScale = remember { Animatable(0.72f) }
+
+    // Only manager-approved corrections are reused as examples; original expenses stay untouched.
+    LaunchedEffect(Unit) {
+        FirebaseFirestore.getInstance().collection("expenses")
+            .whereEqualTo("reviewStatus", "reviewed")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                learnedExpenseExamples = snapshot.documents.mapNotNull { document ->
+                    val description = document.getString("description").orEmpty()
+                    val category = document.getString("category").orEmpty()
+                    if (description.isNotBlank() && category.isNotBlank()) {
+                        ExpenseLearningExample(description, category)
+                    } else null
+                }
+            }
+    }
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(saveMessage) {
@@ -777,7 +794,7 @@ private fun ExpenseQuickEntryScreen(
                         saveFailed = false
                         feedbackAnimationKey += 1
                         playSalamaSuccessSound()
-                        val classification = classifyExpense(cleanDetails)
+                        val classification = classifyExpense(cleanDetails, learnedExpenseExamples)
                         val expense = hashMapOf<String, Any>(
                             "description" to cleanDetails,
                             "amount" to cleanAmount,
