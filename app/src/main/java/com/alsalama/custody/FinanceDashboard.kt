@@ -641,7 +641,7 @@ private fun statisticsVehicleForExpense(category: String, row: StatisticsExpense
     val value = statisticsNormalize(row.description)
     val employee = statisticsEmployeeKey(row.employeeName)
     return when (category) {
-        "وقود" -> when {
+        "وقود" -> statisticsExplicitVehicle(row.description) ?: when {
             employee == "عمرو سامي" && value.contains("بنزين") -> "الفيرنا"
             employee == "عبدالله" && value.contains("بنزين") -> "الشاهين"
             employee == "أحمد حسن" && value.contains("بنزين") -> "الشاهين"
@@ -805,7 +805,10 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
 
     androidx.activity.compose.BackHandler(enabled = selectedCategory != null) { selectedCategory = null }
     if (selectedCategory != null) {
-        ExpenseCategoryDetailsScreen(selectedCategory!!, monthRows, selectedYear, selectedMonth) { selectedCategory = null }
+        val selectedCategoryRows = monthRows.filter {
+            statisticsCategoryName(it.category) == selectedCategory
+        }
+        ExpenseCategoryDetailsScreen(selectedCategory!!, selectedCategoryRows, selectedYear, selectedMonth) { selectedCategory = null }
     } else {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -994,14 +997,16 @@ private fun ExpenseCategoryDetailsScreen(
                                             Text("${statisticsMoney(vehicleRows.sumOf { it.amount })} جنيه", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    vehicleRows.forEach { expense ->
-                                        Spacer(Modifier.height(8.dp))
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(expense.employeeName.ifBlank { "موظف غير محدد" }, color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                                Text(expense.description.ifBlank { category }, color = FinanceMuted, fontSize = 11.sp)
+                                    if (category != "وقود") {
+                                        vehicleRows.forEach { expense ->
+                                            Spacer(Modifier.height(8.dp))
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(expense.employeeName.ifBlank { "موظف غير محدد" }, color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                    Text(expense.description.ifBlank { category }, color = FinanceMuted, fontSize = 11.sp)
+                                                }
+                                                Text("${statisticsMoney(expense.amount)} ج", color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             }
-                                            Text("${statisticsMoney(expense.amount)} ج", color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -1020,7 +1025,7 @@ private fun ExpenseCategoryDetailsScreen(
                         }
                     }
                     val unassigned = rows.filter { statisticsVehicleForExpense(category, it) == null }
-                    if (unassigned.isNotEmpty()) {
+                    if (category != "وقود" && unassigned.isNotEmpty()) {
                         Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text("مصروفات لم تُحدد سيارتها", color = FinanceDark, fontWeight = FontWeight.Bold)
