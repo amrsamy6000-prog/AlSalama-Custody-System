@@ -91,6 +91,8 @@ internal fun FinanceDashboardScreen(
     onOpenPerson: (String) -> Unit,
     onOpenFinancialActions: () -> Unit,
     onOpenWorkerAdvances: () -> Unit = {},
+    onOpenStatistics: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
     onSignOut: () -> Unit,
     headerName: String = "سامي"
 ) {
@@ -277,6 +279,30 @@ internal fun FinanceDashboardScreen(
             if (error != null) {
                 Spacer(Modifier.height(8.dp))
                 Text("تعذر تحديث بعض البيانات: " + error, color = Color(0xFFB45309), fontSize = 11.sp)
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(
+                    Modifier.weight(1f).clickable(onClick = onOpenStatistics),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("📊", fontSize = 22.sp)
+                        Text("الإحصائيات", color = FinanceDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                Card(
+                    Modifier.weight(1f).clickable(onClick = onOpenReview),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("📝", fontSize = 22.sp)
+                        Text("مصروفات تحتاج مراجعة", color = FinanceDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
             }
 
             Spacer(Modifier.height(17.dp))
