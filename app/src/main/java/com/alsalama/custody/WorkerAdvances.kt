@@ -451,21 +451,20 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             ) {
                                 Text(
                                     holderName,
-                                    color = Color(0xFFD8E9E1),
-                                    fontSize = 21.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    fontSize = 23.sp,
+                                    fontWeight = FontWeight.Black,
                                     maxLines = 1
                                 )
-                                // Keep the complete amount visible on narrow phones by adapting its font to the formatted length.
+                                // Large, high-contrast digits; currency is already clear from the page context.
                                 Text(
-                                    advMoney(holderAmount) + " جنيه",
+                                    advMoney(holderAmount),
                                     modifier = Modifier.fillMaxWidth(),
                                     color = Color.White,
                                     fontSize = when {
-                                        (advMoney(holderAmount) + " جنيه").length > 11 -> 14.sp
-                                        (advMoney(holderAmount) + " جنيه").length > 9 -> 16.sp
-                                        (advMoney(holderAmount) + " جنيه").length > 7 -> 18.sp
-                                        else -> 19.sp
+                                        advMoney(holderAmount).length > 10 -> 18.sp
+                                        advMoney(holderAmount).length > 8 -> 20.sp
+                                        else -> 24.sp
                                     },
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
