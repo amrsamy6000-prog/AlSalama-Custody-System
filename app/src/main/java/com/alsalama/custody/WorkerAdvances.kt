@@ -460,16 +460,16 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                     advMoney(holderAmount) + " جنيه",
                                     modifier = Modifier.fillMaxWidth(),
                                     color = Color.White,
-                                    fontSize = 19.sp,
+                                    fontSize = when {
+                                        (advMoney(holderAmount) + " جنيه").length > 11 -> 14.sp
+                                        (advMoney(holderAmount) + " جنيه").length > 9 -> 16.sp
+                                        (advMoney(holderAmount) + " جنيه").length > 7 -> 18.sp
+                                        else -> 19.sp
+                                    },
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     softWrap = false,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    autoSize = androidx.compose.ui.text.TextAutoSize.StepBased(
-                                        minFontSize = 14.sp,
-                                        maxFontSize = 19.sp,
-                                        stepSize = 1.sp
-                                    )
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
                         }
