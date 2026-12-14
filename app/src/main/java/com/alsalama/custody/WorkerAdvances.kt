@@ -410,30 +410,99 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
 
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = AdvDark),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Text(
-                        "إجمالي السلف الحالية",
-                        color = Color.White,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Black,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        "شهر ${advMonthName()}",
-                        color = Color(0xFFD7E9E0),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "إجمالي السلف الحالية",
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1
+                            )
+                            Text(
+                                "شهر ${advMonthName()}",
+                                color = Color(0xFFD7E9E0),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${advMoney(total)} جنيه",
+                            modifier = Modifier.weight(1f),
+                            color = Color.White,
+                            fontSize = when {
+                                advMoney(total).length >= 11 -> 16.sp
+                                advMoney(total).length >= 9 -> 18.sp
+                                else -> 21.sp
+                            },
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End
+                        )
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .height(82.dp)
+                            .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
+                            if (index > 0) {
+                                Box(
+                                    Modifier.width(1.dp).height(62.dp)
+                                        .background(Color(0xFF8BB5A4), RoundedCornerShape(1.dp))
+                                )
+                            }
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    holderName,
+                                    color = Color.White,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                val holderAmountText = "${advMoney(holderAmount)} جنيه"
+                                Text(
+                                    holderAmountText,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color.White,
+                                    fontSize = when {
+                                        holderAmountText.length >= 14 -> 13.sp
+                                        holderAmountText.length >= 12 -> 15.sp
+                                        holderAmountText.length >= 10 -> 17.sp
+                                        else -> 19.sp
+                                    },
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
                     Row(
                         Modifier.fillMaxWidth()
                             .height(124.dp)
