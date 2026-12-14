@@ -540,6 +540,7 @@ private fun SignedInScreen(
             )
         } else if (isAdminManager) {
             FinanceDashboardScreen(
+                showManagerTools = true,
                 onOpenPerson = { person -> selectedPerson = person },
                 onOpenFinancialActions = {},
                 onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
