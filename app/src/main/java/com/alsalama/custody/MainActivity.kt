@@ -107,6 +107,8 @@ private val SalamaDark = Color(0xFF153F35)
 private val PageBackground = Color(0xFFF2F6F4)
 private val MutedText = Color(0xFF718079)
 
+private data class NotificationTarget(val eventType: String, val documentId: String, val employeeName: String)
+
 private data class LoginAccount(
     val code: String,
     val displayName: String,
@@ -145,6 +147,7 @@ class MainActivity : ComponentActivity() {
     private var showResumeSplash by mutableStateOf(false)
     private var firebaseReady by mutableStateOf(false)
     private var firebaseAuthError by mutableStateOf<String?>(null)
+    private var pendingNotificationTarget by mutableStateOf<NotificationTarget?>(null)
 
     override fun onStart() {
         super.onStart()
@@ -160,6 +163,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingNotificationTarget = notificationTargetFromIntent(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 731)
@@ -179,13 +183,30 @@ class MainActivity : ComponentActivity() {
                         FirebaseAccessGate(error = firebaseAuthError, onRetry = { ensureFirebaseSession() })
                     } else {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            LoginScreen()
+                            LoginScreen(
+                                notificationTarget = pendingNotificationTarget,
+                                onNotificationHandled = { pendingNotificationTarget = null }
+                            )
                             if (showResumeSplash) ResumeSplashOverlay(onFinished = { showResumeSplash = false })
                         }
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingNotificationTarget = notificationTargetFromIntent(intent)
+    }
+
+    private fun notificationTargetFromIntent(intent: Intent?): NotificationTarget? {
+        val eventType = intent?.getStringExtra("salama_event_type") ?: return null
+        val documentId = intent.getStringExtra("salama_document_id").orEmpty()
+        val employeeName = intent.getStringExtra("salama_employee_name").orEmpty()
+        if (eventType != "expense" || documentId.isBlank() || employeeName.isBlank()) return null
+        return NotificationTarget(eventType, documentId, employeeName)
     }
 
     private fun ensureFirebaseSession() {
@@ -269,7 +290,12 @@ private fun ResumeSplashOverlay(onFinished: () -> Unit) {
 }
 
 @Composable
-private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
+private fun SignedInScreen(
+    account: LoginAccount,
+    notificationTarget: NotificationTarget? = null,
+    onNotificationHandled: () -> Unit = {},
+    onSignOut: () -> Unit
+) {
     var openedSection by remember(account.code) { mutableStateOf<String?>(null) }
     var professionalMode by remember(account.code) { mutableStateOf(false) }
     var selectedPerson by remember(account.code) { mutableStateOf<String?>(null) }
@@ -287,6 +313,23 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     val isAdminManager = account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")
     // Every employee except Sami, Amr, and Abdullah uses the simple expense-entry / personal-finance flow.
     val isRegularEmployee = !isFinance && !isAdminManager
+    val highlightedExpenseId = notificationTarget?.documentId
+
+    LaunchedEffect(account.code, notificationTarget?.documentId) {
+        notificationTarget?.let { target ->
+            if (target.eventType == "expense") {
+                selectedPerson = target.employeeName
+                professionalMode = true
+                openedSection = null
+                showSettlement = false
+                showFunding = false
+                showFinancialActions = false
+                showStatistics = false
+                showNotifications = false
+                onNotificationHandled()
+            }
+        }
+    }
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
@@ -471,7 +514,16 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
     // Amr and Abdullah must retain the same simple landing screen as regular employees.
     // Their quick worker-advance action and professional-mode entry are part of this home screen.
     if (isRegularEmployee || isAdminManager) {
-        if (!professionalMode) {
+        if (selectedPerson != null) {
+            PersonExpensesScreen(
+                person = selectedPerson.orEmpty(),
+                onSettle = {},
+                onBack = { selectedPerson = null; professionalMode = false },
+                onSignOut = onSignOut,
+                canSettle = false,
+                highlightExpenseId = highlightedExpenseId
+            )
+        } else if (!professionalMode) {
             ExpenseQuickEntryScreen(
                 account = account,
                 onProfessional = { professionalMode = true },
@@ -485,7 +537,8 @@ private fun SignedInScreen(account: LoginAccount, onSignOut: () -> Unit) {
                 onSettle = {},
                 onBack = { professionalMode = false },
                 onSignOut = onSignOut,
-                canSettle = false
+                canSettle = false,
+                highlightExpenseId = highlightedExpenseId
             )
         }
         return
@@ -1025,8 +1078,16 @@ private fun expenseCategoryIcon(category: String): String = when (displayExpense
 private fun ExpenseEntryCard(
     item: ExpenseRecord,
     isNew: Boolean,
-    isHistorical: Boolean = false
+    isHistorical: Boolean = false,
+    isHighlighted: Boolean = false
 ) {
+    val notificationPulse = remember(item.id) { Animatable(1f) }
+    LaunchedEffect(isHighlighted) {
+        if (isHighlighted) repeat(4) {
+            notificationPulse.animateTo(1.025f, tween(320))
+            notificationPulse.animateTo(1f, tween(320))
+        }
+    }
     var showFundingSource by remember(item.id) { mutableStateOf(false) }
     val cardBackground = if (isHistorical) Color(0xFFE1E4E7) else Color.White
     val mainTextColor = if (isHistorical) Color(0xFF303943) else SalamaDark
@@ -1035,13 +1096,14 @@ private fun ExpenseEntryCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { scaleX = notificationPulse.value; scaleY = notificationPulse.value }
             .pointerInput(item.id) {
                 detectTapGestures(
                     onDoubleTap = { showFundingSource = true }
                 )
             },
         shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBackground),
+        colors = CardDefaults.cardColors(containerColor = if (isHighlighted) Color(0xFFE2F2E8) else cardBackground),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
     ) {
         Column(
@@ -1064,6 +1126,14 @@ private fun ExpenseEntryCard(
                     Text("سلفة عامل" + if (item.advanceWorkerName.isNotBlank()) " · " + item.advanceWorkerName else "",
                         modifier = Modifier.background(Color(0xFFFFE9C7), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
                         color = Color(0xFF8A570B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                if (isHighlighted) {
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        "وصل من الإشعار",
+                        modifier = Modifier.background(Color(0xFFCDE8D5), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+                        color = Color(0xFF245C3D), fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    )
                 }
                 if (isHistorical || isNew) {
                     Spacer(modifier = Modifier.size(8.dp))
@@ -1158,7 +1228,8 @@ private fun PersonExpensesScreen(
     onSettle: () -> Unit,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
-    canSettle: Boolean = true
+    canSettle: Boolean = true,
+    highlightExpenseId: String? = null
 ) {
     val context = LocalContext.current
     val seenPreferences = remember(person) {
@@ -1274,7 +1345,20 @@ private fun PersonExpensesScreen(
                 TextButton(onClick = onSignOut) { Text("تغيير الحساب", color = SalamaGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
 
+            val expenseListState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(highlightExpenseId, activeExpenses) {
+                val target = highlightExpenseId ?: return@LaunchedEffect
+                var itemIndex = 1
+                var targetIndex: Int? = null
+                for ((_, dayItems) in expenseDays) {
+                    val position = dayItems.indexOfFirst { it.id == target }
+                    if (position >= 0) { targetIndex = itemIndex + 1 + position; break }
+                    itemIndex += 1 + dayItems.size
+                }
+                targetIndex?.let { expenseListState.animateScrollToItem(it) }
+            }
             androidx.compose.foundation.lazy.LazyColumn(
+                state = expenseListState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 18.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
@@ -1325,7 +1409,12 @@ private fun PersonExpensesScreen(
                         }
                         items(count = dayExpenses.size, key = { index -> dayExpenses[index].id }) { index ->
                             val item = dayExpenses[index]
-                            ExpenseEntryCard(item = item, isNew = item.id !in seenExpenseIds, isHistorical = false)
+                            ExpenseEntryCard(
+                                item = item,
+                                isNew = item.id !in seenExpenseIds,
+                                isHistorical = false,
+                                isHighlighted = item.id == highlightExpenseId
+                            )
                         }
                     }
                     item(key = "all_days_end") {
@@ -1525,7 +1614,10 @@ private fun FactoryLogoMark() {
 }
 
 @Composable
-private fun LoginScreen() {
+private fun LoginScreen(
+    notificationTarget: NotificationTarget? = null,
+    onNotificationHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("custody_app", Context.MODE_PRIVATE) }
     var signedInAccount by remember {
@@ -1540,7 +1632,11 @@ private fun LoginScreen() {
     }
 
     if (signedInAccount != null) {
-        SignedInScreen(account = signedInAccount!!, onSignOut = {
+        SignedInScreen(
+            account = signedInAccount!!,
+            notificationTarget = notificationTarget,
+            onNotificationHandled = onNotificationHandled,
+            onSignOut = {
             FirebaseAuth.getInstance().signOut()
             preferences.edit().remove("selected_code").remove("selected_employee_name").apply()
             signedInAccount = null
