@@ -463,7 +463,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                 Text(
                                     holderAmountText,
                                     modifier = Modifier.fillMaxWidth(),
-                                    color = Color(0xFFFFF3D0),
+                                    color = Color.White,
                                     fontSize = when {
                                         holderAmountText.length >= 14 -> 17.sp
                                         holderAmountText.length >= 12 -> 19.sp
