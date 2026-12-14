@@ -456,6 +456,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1
                                 )
+                                // Keep the complete amount visible on narrow phones by adapting its font to the formatted length.
                                 Text(
                                     advMoney(holderAmount) + " جنيه",
                                     modifier = Modifier.fillMaxWidth(),
