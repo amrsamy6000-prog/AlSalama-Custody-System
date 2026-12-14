@@ -474,11 +474,12 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    holderName,
+                                    "مستحقات $holderName",
                                     color = Color.White,
-                                    fontSize = 21.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Black,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 val holderAmountText = "${advMoney(holderAmount)} جنيه"
@@ -487,10 +488,10 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                     modifier = Modifier.fillMaxWidth(),
                                     color = Color.White,
                                     fontSize = when {
-                                        holderAmountText.length >= 14 -> 15.sp
-                                        holderAmountText.length >= 12 -> 17.sp
-                                        holderAmountText.length >= 10 -> 19.sp
-                                        else -> 21.sp
+                                        holderAmountText.length >= 14 -> 17.sp
+                                        holderAmountText.length >= 12 -> 19.sp
+                                        holderAmountText.length >= 10 -> 21.sp
+                                        else -> 23.sp
                                     },
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
