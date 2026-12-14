@@ -399,77 +399,89 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen, fontWeight = FontWeight.Bold) }
-                Text("سلف العمال", color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                TextButton(onClick = onBack) {
+                    Text("رجوع", color = AdvGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
 
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = AdvDark),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        "إجمالي السلف الحالية – شهر ${advMonthName()}",
-                        color = Color(0xFFD7E9E0),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        "إجمالي السلف الحالية",
+                        color = Color.White,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Black,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        advMoney(total) + " جنيه",
-                        color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
+                        "شهر ${advMonthName()}",
+                        color = Color(0xFFD7E9E0),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(Modifier.height(6.dp))
-                    // One shared breakdown strip: visually distinct from the separate worker cards below.
+                    Spacer(Modifier.height(14.dp))
                     Row(
                         Modifier.fillMaxWidth()
-                            .height(66.dp)
-                            .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 5.dp, vertical = 4.dp),
+                            .height(124.dp)
+                            .background(Color(0xFF245B4C), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
                             if (index > 0) {
                                 Box(
-                                    Modifier.width(1.dp).height(46.dp)
-                                        .background(Color(0xFF6F9A89))
+                                    Modifier.width(2.dp).height(92.dp)
+                                        .background(Color(0xFF8BB5A4), RoundedCornerShape(2.dp))
                                 )
                             }
                             Column(
-                                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.dp),
+                                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     holderName,
                                     color = Color.White,
-                                    fontSize = 23.sp,
+                                    fontSize = 25.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1
                                 )
-                                // Large, high-contrast digits; currency is already clear from the page context.
+                                Spacer(Modifier.height(7.dp))
+                                val amountText = advMoney(holderAmount)
                                 Text(
-                                    advMoney(holderAmount),
+                                    amountText,
                                     modifier = Modifier.fillMaxWidth(),
                                     color = Color.White,
                                     fontSize = when {
-                                        advMoney(holderAmount).length > 10 -> 18.sp
-                                        advMoney(holderAmount).length > 8 -> 20.sp
-                                        else -> 24.sp
+                                        amountText.length >= 12 -> 17.sp
+                                        amountText.length >= 10 -> 19.sp
+                                        amountText.length >= 8 -> 21.sp
+                                        else -> 25.sp
                                     },
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     softWrap = false,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Text(
+                                    "جنيه",
+                                    color = Color(0xFFD7E9E0),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
