@@ -429,54 +429,38 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         maxLines = 1
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Column(
-                            Modifier.weight(1f)
-                                .background(Color(0xFFF7FAF8), RoundedCornerShape(10.dp))
-                                .border(1.dp, Color(0xFFDCE8E2), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 5.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "عمرو",
-                                color = AdvDark,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                advMoney(amrTotal),
-                                color = AdvGreen,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Text("جنيه", color = Color(0xFF66756E), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Column(
-                            Modifier.weight(1f)
-                                .background(Color(0xFFF7FAF8), RoundedCornerShape(10.dp))
-                                .border(1.dp, Color(0xFFDCE8E2), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 5.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "عبدالله",
-                                color = AdvDark,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                advMoney(abdullahTotal),
-                                color = AdvGreen,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Text("جنيه", color = Color(0xFF66756E), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        // Source summaries use a distinct mint treatment, unlike the white worker rows below.
+                        listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEach { (holderName, holderAmount) ->
+                            Column(
+                                Modifier.weight(1f)
+                                    .height(70.dp)
+                                    .background(Color(0xFFDDEFE6), RoundedCornerShape(12.dp))
+                                    .border(1.dp, Color(0xFF9FCAB7), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 5.dp, vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    holderName,
+                                    color = Color(0xFF174C3D),
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1
+                                )
+                                Spacer(Modifier.height(1.dp))
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        advMoney(holderAmount),
+                                        color = Color(0xFF08734F),
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                    Text("جنيه", color = Color(0xFF426B5A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
