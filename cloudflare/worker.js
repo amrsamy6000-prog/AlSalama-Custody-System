@@ -268,8 +268,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
             headers: { Authorization: `Bearer ${googleToken}`, "content-type": "application/json" },
             body: JSON.stringify({ message: {
               token,
-              notification: { title, body: message },
-              data: { eventType, documentId },
+              data: { eventType, documentId, employeeName, title, body: message },
               android: { priority: "HIGH", notification: { channel_id: "salama_updates", sound: "default" } }
             } })
           });
