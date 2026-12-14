@@ -503,60 +503,6 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 }
             }
             Spacer(Modifier.height(14.dp))
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .height(124.dp)
-                            .background(Color(0xFF245B4C), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
-                            if (index > 0) {
-                                Box(
-                                    Modifier.width(2.dp).height(92.dp)
-                                        .background(Color(0xFF8BB5A4), RoundedCornerShape(2.dp))
-                                )
-                            }
-                            Column(
-                                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 5.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    holderName,
-                                    color = Color.White,
-                                    fontSize = 25.sp,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1
-                                )
-                                Spacer(Modifier.height(7.dp))
-                                val amountText = advMoney(holderAmount)
-                                Text(
-                                    amountText,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = Color.White,
-                                    fontSize = when {
-                                        amountText.length >= 12 -> 17.sp
-                                        amountText.length >= 10 -> 19.sp
-                                        amountText.length >= 8 -> 21.sp
-                                        else -> 25.sp
-                                    },
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                                Text(
-                                    "جنيه",
-                                    color = Color(0xFFD7E9E0),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
             Spacer(Modifier.height(14.dp))
             if (error != null) {
                 Spacer(Modifier.height(7.dp))
