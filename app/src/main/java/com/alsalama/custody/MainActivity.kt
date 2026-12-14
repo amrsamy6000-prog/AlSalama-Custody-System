@@ -468,6 +468,11 @@ private fun SignedInScreen(
         return
     }
 
+    if (isAdminManager && showStatistics) {
+        ExpenseStatisticsScreen(onBack = { showStatistics = false })
+        return
+    }
+
     if (isFinance) {
         if (showStatistics) {
             ExpenseStatisticsScreen(onBack = { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true })
@@ -532,6 +537,16 @@ private fun SignedInScreen(
                 allowBeneficiarySelection = false,
                 onSignOut = onSignOut,
                 onQuickAdvance = { showQuickAdvance = true }
+            )
+        } else if (isAdminManager) {
+            FinanceDashboardScreen(
+                onOpenPerson = { person -> selectedPerson = person },
+                onOpenFinancialActions = {},
+                onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
+                onOpenStatistics = { showStatistics = true },
+                onOpenReview = { openedSection = "مصروفات تحتاج مراجعة" },
+                onSignOut = onSignOut,
+                headerName = account.displayName
             )
         } else {
             PersonExpensesScreen(
