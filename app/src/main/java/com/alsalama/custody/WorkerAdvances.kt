@@ -429,36 +429,43 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         maxLines = 1
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        // Source summaries use a distinct mint treatment, unlike the white worker rows below.
-                        listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEach { (holderName, holderAmount) ->
+                    // One shared breakdown strip: visually distinct from the separate worker cards below.
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .height(66.dp)
+                            .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
+                            if (index > 0) {
+                                Box(
+                                    Modifier.width(1.dp).height(42.dp)
+                                        .background(Color(0xFF6F9A89))
+                                )
+                            }
                             Column(
-                                Modifier.weight(1f)
-                                    .height(70.dp)
-                                    .background(Color(0xFFDDEFE6), RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color(0xFF9FCAB7), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 5.dp, vertical = 5.dp),
+                                Modifier.weight(1f).fillMaxHeight(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     holderName,
-                                    color = Color(0xFF174C3D),
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFFD8E9E1),
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
-                                Spacer(Modifier.height(1.dp))
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         advMoney(holderAmount),
-                                        color = Color(0xFF08734F),
-                                        fontSize = 26.sp,
+                                        color = Color.White,
+                                        fontSize = 23.sp,
                                         fontWeight = FontWeight.Black,
                                         maxLines = 1
                                     )
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("جنيه", color = Color(0xFF426B5A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("جنيه", color = Color(0xFFC1D9CE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -473,7 +480,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
 
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (loading) {
                     item {
@@ -490,29 +497,27 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             Modifier.fillMaxWidth().pointerInput(worker) {
                                 detectTapGestures(onDoubleTap = { selectedWorker = worker })
                             },
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(13.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(worker, color = AdvDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.weight(1f))
                                 Box(
-                                    Modifier
-                                        .background(Color(0xFFEAF3EE), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                                ) {
-                                    Text(
-                                        if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
-                                        color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
-                                        fontSize = 21.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
-                                    )
-                                }
+                                    Modifier.size(8.dp).background(Color(0xFF78A995), RoundedCornerShape(50))
+                                )
+                                Spacer(Modifier.width(11.dp))
+                                Text(worker, color = AdvDark, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
+                                    color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
