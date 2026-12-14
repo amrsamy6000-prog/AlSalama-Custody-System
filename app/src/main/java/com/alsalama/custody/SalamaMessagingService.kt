@@ -29,9 +29,9 @@ class SalamaMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val title = message.notification?.title ?: message.data["title"] ?: "مصنع السلامة"
-        val body = message.notification?.body ?: message.data["body"] ?: "لديك تحديث جديد."
-        SalamaPush.showNotification(this, title, body)
+        val title = message.data["title"] ?: message.notification?.title ?: "مصنع السلامة"
+        val body = message.data["body"] ?: message.notification?.body ?: "لديك تحديث جديد."
+        SalamaPush.showNotification(this, title, body, message.data["eventType"].orEmpty(), message.data["documentId"].orEmpty(), message.data["employeeName"].orEmpty())
     }
 }
 
@@ -85,7 +85,7 @@ internal object SalamaPush {
         }
     }
 
-    fun showNotification(context: android.content.Context, title: String, body: String) {
+    fun showNotification(context: android.content.Context, title: String, body: String, eventType: String, documentId: String, employeeName: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -93,10 +93,15 @@ internal object SalamaPush {
             ).apply { description = "إشعارات المصروفات وتمويل وتصفية العهد" }
             manager.createNotificationChannel(channel)
         }
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            putExtra("salama_event_type", eventType)
+            putExtra("salama_document_id", documentId)
+            putExtra("salama_employee_name", employeeName)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
-                context, 0, it,
+                context, documentId.hashCode(), it,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
             )
