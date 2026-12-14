@@ -495,18 +495,24 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 19.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Start
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(worker, color = AdvGreen, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.width(13.dp))
-                                Text(
-                                    if (workerTotal > 0.0) ":-  ${advMoney(workerTotal)}ج" else "لا توجد سلف",
-                                    color = if (workerTotal > 0.0) Color(0xFF176B55) else Color(0xFF7A8580),
-                                    fontSize = 23.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                                Text(worker, color = AdvDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.weight(1f))
+                                Box(
+                                    Modifier
+                                        .background(Color(0xFFEAF3EE), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
+                                        color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
