@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -313,11 +314,12 @@ private fun SignedInScreen(
     val isAdminManager = account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")
     // Every employee except Sami, Amr, and Abdullah uses the simple expense-entry / personal-finance flow.
     val isRegularEmployee = !isFinance && !isAdminManager
-    val highlightedExpenseId = notificationTarget?.documentId
+    var highlightedExpenseId by remember(account.code) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(account.code, notificationTarget?.documentId) {
         notificationTarget?.let { target ->
             if (target.eventType == "expense") {
+                highlightedExpenseId = target.documentId
                 selectedPerson = target.employeeName
                 professionalMode = true
                 openedSection = null
