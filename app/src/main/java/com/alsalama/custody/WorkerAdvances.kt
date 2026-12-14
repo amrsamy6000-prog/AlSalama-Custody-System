@@ -417,40 +417,17 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Row(
+                    Box(
                         Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "إجمالي السلف الحالية",
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1
-                            )
-                            Text(
-                                "شهر ${advMonthName()}",
-                                color = Color(0xFFD7E9E0),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
                         Text(
-                            "${advMoney(total)} جنيه",
-                            modifier = Modifier.weight(1f),
-                            color = Color.White,
-                            fontSize = when {
-                                advMoney(total).length >= 11 -> 16.sp
-                                advMoney(total).length >= 9 -> 18.sp
-                                else -> 21.sp
-                            },
+                            "سلف شهر ${advMonthName()}",
+                            color = Color(0xFFD8F0E2),
+                            fontSize = 23.sp,
                             fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1
                         )
                     }
                     Spacer(Modifier.height(9.dp))
@@ -475,7 +452,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             ) {
                                 Text(
                                     "مستحقات $holderName",
-                                    color = Color.White,
+                                    color = Color(0xFFFFE6A3),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
@@ -486,7 +463,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                 Text(
                                     holderAmountText,
                                     modifier = Modifier.fillMaxWidth(),
-                                    color = Color.White,
+                                    color = Color(0xFFFFF3D0),
                                     fontSize = when {
                                         holderAmountText.length >= 14 -> 17.sp
                                         holderAmountText.length >= 12 -> 19.sp
