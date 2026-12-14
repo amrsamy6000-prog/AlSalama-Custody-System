@@ -434,39 +434,43 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                         Modifier.fillMaxWidth()
                             .height(66.dp)
                             .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                            .padding(horizontal = 5.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
                             if (index > 0) {
                                 Box(
-                                    Modifier.width(1.dp).height(42.dp)
+                                    Modifier.width(1.dp).height(46.dp)
                                         .background(Color(0xFF6F9A89))
                                 )
                             }
                             Column(
-                                Modifier.weight(1f).fillMaxHeight(),
+                                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     holderName,
                                     color = Color(0xFFD8E9E1),
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1
                                 )
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(
-                                        advMoney(holderAmount),
-                                        color = Color.White,
-                                        fontSize = 23.sp,
-                                        fontWeight = FontWeight.Black,
-                                        maxLines = 1
+                                Text(
+                                    advMoney(holderAmount) + " جنيه",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color.White,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    autoSize = androidx.compose.ui.text.TextAutoSize.StepBased(
+                                        minFontSize = 14.sp,
+                                        maxFontSize = 19.sp,
+                                        stepSize = 1.sp
                                     )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("جنيه", color = Color(0xFFC1D9CE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
+                                )
                             }
                         }
                     }
@@ -480,7 +484,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
 
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (loading) {
                     item {
@@ -497,26 +501,27 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             Modifier.fillMaxWidth().pointerInput(worker) {
                                 detectTapGestures(onDoubleTap = { selectedWorker = worker })
                             },
-                            shape = RoundedCornerShape(13.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 14.dp),
+                                Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
-                                    Modifier.size(8.dp).background(Color(0xFF78A995), RoundedCornerShape(50))
+                                    Modifier.size(10.dp).background(Color(0xFF78A995), RoundedCornerShape(50))
                                 )
-                                Spacer(Modifier.width(11.dp))
-                                Text(worker, color = AdvDark, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(13.dp))
+                                Text(worker, color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                                 Spacer(Modifier.weight(1f))
                                 Text(
                                     if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
                                     color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
-                                    fontSize = 18.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
