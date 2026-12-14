@@ -175,7 +175,9 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
 
         // Decode claims only after Firestore has accepted the ID token.
         const encodedPayload = idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-        const tokenPayload = JSON.parse(atob(encodedPayload + "=".repeat((4 - encodedPayload.length % 4) % 4)));
+        const payloadBinary = atob(encodedPayload + "=".repeat((4 - encodedPayload.length % 4) % 4));
+        const payloadBytes = Uint8Array.from(payloadBinary, char => char.charCodeAt(0));
+        const tokenPayload = JSON.parse(new TextDecoder("utf-8").decode(payloadBytes));
         const callerName = tokenPayload.employee_name || "";
         if (!callerName || createdBy !== callerName) {
           console.error({
