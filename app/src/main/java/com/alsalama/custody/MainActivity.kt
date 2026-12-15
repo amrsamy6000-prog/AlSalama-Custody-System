@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -1372,14 +1373,35 @@ private fun PersonExpensesScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
-            ) {
-                TextButton(onClick = onBack) { Text("رجوع", color = SalamaGreen, fontWeight = FontWeight.Bold) }
-                Text("مصروفات $person", color = SalamaDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                TextButton(onClick = onSignOut) { Text("تغيير الحساب", color = SalamaGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            if (LocalDensity.current.fontScale >= 1.2f) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
+                        TextButton(onClick = onBack) { Text("رجوع", color = SalamaGreen, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onSignOut) { Text("تغيير الحساب", color = SalamaGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    Text(
+                        "مصروفات $person",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        color = SalamaDark,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+                ) {
+                    TextButton(onClick = onBack) { Text("رجوع", color = SalamaGreen, fontWeight = FontWeight.Bold) }
+                    Text("مصروفات $person", color = SalamaDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    TextButton(onClick = onSignOut) { Text("تغيير الحساب", color = SalamaGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
             }
 
             val expenseListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -1503,32 +1525,25 @@ private fun PersonFinancialSummaryCard(
     expenses: String,
     remaining: String
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CompactFinancialValue(
-            label = "العهدة",
-            value = funding,
-            background = Color(0xFFEAF0F7),
-            valueColor = Color(0xFF315A83),
-            modifier = Modifier.weight(1f)
-        )
-        CompactFinancialValue(
-            label = "المصروفات",
-            value = expenses,
-            background = Color(0xFFFFF2E5),
-            valueColor = Color(0xFFB66A20),
-            modifier = Modifier.weight(1f)
-        )
-        CompactFinancialValue(
-            label = "المتبقي",
-            value = remaining,
-            background = Color(0xFFE8F4EC),
-            valueColor = Color(0xFF23734D),
-            modifier = Modifier.weight(1f)
-        )
+    if (LocalDensity.current.fontScale >= 1.2f) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            CompactFinancialValue("العهدة", funding, Color(0xFFEAF0F7), Color(0xFF315A83), Modifier.fillMaxWidth())
+            CompactFinancialValue("المصروفات", expenses, Color(0xFFFFF2E5), Color(0xFFB66A20), Modifier.fillMaxWidth())
+            CompactFinancialValue("المتبقي", remaining, Color(0xFFE8F4EC), Color(0xFF23734D), Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CompactFinancialValue("العهدة", funding, Color(0xFFEAF0F7), Color(0xFF315A83), Modifier.weight(1f))
+            CompactFinancialValue("المصروفات", expenses, Color(0xFFFFF2E5), Color(0xFFB66A20), Modifier.weight(1f))
+            CompactFinancialValue("المتبقي", remaining, Color(0xFFE8F4EC), Color(0xFF23734D), Modifier.weight(1f))
+        }
     }
 }
 
