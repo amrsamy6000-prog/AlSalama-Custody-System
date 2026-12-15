@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1531,25 +1532,16 @@ private fun PersonFinancialSummaryCard(
     expenses: String,
     remaining: String
 ) {
-    if (LocalDensity.current.fontScale >= 1.2f) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-        ) {
-            CompactFinancialValue("العهدة", funding, Color(0xFFEAF0F7), Color(0xFF315A83), Modifier.fillMaxWidth())
-            CompactFinancialValue("المصروفات", expenses, Color(0xFFFFF2E5), Color(0xFFB66A20), Modifier.fillMaxWidth())
-            CompactFinancialValue("المتبقي", remaining, Color(0xFFE8F4EC), Color(0xFF23734D), Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CompactFinancialValue("العهدة", funding, Color(0xFFEAF0F7), Color(0xFF315A83), Modifier.weight(1f))
-            CompactFinancialValue("المصروفات", expenses, Color(0xFFFFF2E5), Color(0xFFB66A20), Modifier.weight(1f))
-            CompactFinancialValue("المتبقي", remaining, Color(0xFFE8F4EC), Color(0xFF23734D), Modifier.weight(1f))
-        }
+    // Keep the three figures side by side on every phone. Each card scales
+    // its text to the available width instead of changing the layout to a column.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CompactFinancialValue("العهدة", funding, Color(0xFFEAF0F7), Color(0xFF315A83), Modifier.weight(1f))
+        CompactFinancialValue("المصروفات", expenses, Color(0xFFFFF2E5), Color(0xFFB66A20), Modifier.weight(1f))
+        CompactFinancialValue("المتبقي", remaining, Color(0xFFE8F4EC), Color(0xFF23734D), Modifier.weight(1f))
     }
 }
 
@@ -1592,31 +1584,41 @@ private fun CompactFinancialValue(
     valueColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .background(background, RoundedCornerShape(14.dp))
-            .padding(horizontal = 6.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 5.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            label,
-            color = SalamaDark,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.height(7.dp))
-        Text(
-            value,
-            color = if (value.trim().startsWith("-")) Color(0xFFB83232) else valueColor,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Ltr)
-        )
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val availableWidth = (maxWidth.value - 4f).coerceAtLeast(36f)
+        // Estimate glyph width conservatively so long amounts remain on one line.
+        val labelSize = minOf(17f, availableWidth / (label.length * 0.62f * fontScale)).coerceAtLeast(9f)
+        val valueSize = minOf(24f, availableWidth / (value.length.coerceAtLeast(1) * 0.61f * fontScale)).coerceAtLeast(9f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                label,
+                modifier = Modifier.fillMaxWidth(),
+                color = SalamaDark,
+                fontSize = labelSize.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                value,
+                modifier = Modifier.fillMaxWidth(),
+                color = if (value.trim().startsWith("-")) Color(0xFFB83232) else valueColor,
+                fontSize = valueSize.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Ltr)
+            )
+        }
     }
 }
 
