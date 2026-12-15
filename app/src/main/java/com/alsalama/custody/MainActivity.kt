@@ -223,9 +223,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun notificationTargetFromIntent(intent: Intent?): NotificationTarget? {
-        val eventType = intent?.getStringExtra("salama_event_type") ?: return null
-        val documentId = intent.getStringExtra("salama_document_id").orEmpty()
-        val employeeName = intent.getStringExtra("salama_employee_name").orEmpty()
+        // App-created notifications use the salama_* keys. Android-displayed FCM
+        // notifications return the original data payload keys when tapped.
+        val eventType = intent?.getStringExtra("salama_event_type")
+            ?: intent?.getStringExtra("eventType")
+            ?: return null
+        val documentId = intent.getStringExtra("salama_document_id")
+            ?: intent.getStringExtra("documentId").orEmpty()
+        val employeeName = intent.getStringExtra("salama_employee_name")
+            ?: intent.getStringExtra("employeeName").orEmpty()
         if (eventType != "expense" || documentId.isBlank() || employeeName.isBlank()) return null
         return NotificationTarget(eventType, documentId, employeeName)
     }
