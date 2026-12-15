@@ -29,8 +29,12 @@ class SalamaMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val title = message.data["title"] ?: message.notification?.title ?: "مصنع السلامة"
-        val body = message.data["body"] ?: message.notification?.body ?: "لديك تحديث جديد."
+        val title = message.data["title"]?.takeIf { it.isNotBlank() }
+            ?: message.notification?.title?.takeIf { it.isNotBlank() }
+            ?: "مصنع السلامة"
+        val body = message.data["body"]?.takeIf { it.isNotBlank() }
+            ?: message.notification?.body?.takeIf { it.isNotBlank() }
+            ?: "لديك تحديث جديد."
         SalamaPush.showNotification(this, title, body, message.data["eventType"].orEmpty(), message.data["documentId"].orEmpty(), message.data["employeeName"].orEmpty())
     }
 }
@@ -115,6 +119,8 @@ internal object SalamaPush {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
+            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setDefaults(Notification.DEFAULT_ALL)
