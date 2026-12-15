@@ -228,10 +228,10 @@ class MainActivity : ComponentActivity() {
         val eventType = intent?.getStringExtra("salama_event_type")
             ?: intent?.getStringExtra("eventType")
             ?: return null
-        val documentId = intent.getStringExtra("salama_document_id")
-            ?: intent.getStringExtra("documentId").orEmpty()
-        val employeeName = intent.getStringExtra("salama_employee_name")
-            ?: intent.getStringExtra("employeeName").orEmpty()
+        val documentId = intent?.getStringExtra("salama_document_id")
+            ?: intent?.getStringExtra("documentId").orEmpty()
+        val employeeName = intent?.getStringExtra("salama_employee_name")
+            ?: intent?.getStringExtra("employeeName").orEmpty()
         if (eventType != "expense" || documentId.isBlank() || employeeName.isBlank()) return null
         return NotificationTarget(eventType, documentId, employeeName)
     }
