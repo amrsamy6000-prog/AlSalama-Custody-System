@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -427,54 +428,83 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Black,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            maxLines = 1
+                            maxLines = 2
                         )
                     }
                     Spacer(Modifier.height(9.dp))
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .height(82.dp)
-                            .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
-                            if (index > 0) {
-                                Box(
-                                    Modifier.width(1.dp).height(62.dp)
-                                        .background(Color(0xFF8BB5A4), RoundedCornerShape(1.dp))
-                                )
+                    if (LocalDensity.current.fontScale >= 1.2f) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEach { (holderName, holderAmount) ->
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "مستحقات $holderName",
+                                        color = Color(0xFFFFE6A3),
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Black,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                    Text(
+                                        "${advMoney(holderAmount)} جنيه",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color.White,
+                                        fontSize = 23.sp,
+                                        fontWeight = FontWeight.Black,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
                             }
-                            Column(
-                                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 3.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    "مستحقات $holderName",
-                                    color = Color(0xFFFFE6A3),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                val holderAmountText = "${advMoney(holderAmount)} جنيه"
-                                Text(
-                                    holderAmountText,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = Color.White,
-                                    fontSize = when {
-                                        holderAmountText.length >= 14 -> 17.sp
-                                        holderAmountText.length >= 12 -> 19.sp
-                                        holderAmountText.length >= 10 -> 21.sp
-                                        else -> 23.sp
-                                    },
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 82.dp)
+                                .background(Color(0xFF245B4C), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("عمرو" to amrTotal, "عبدالله" to abdullahTotal).forEachIndexed { index, (holderName, holderAmount) ->
+                                if (index > 0) {
+                                    Box(
+                                        Modifier.width(1.dp).height(62.dp)
+                                            .background(Color(0xFF8BB5A4), RoundedCornerShape(1.dp))
+                                    )
+                                }
+                                Column(
+                                    Modifier.weight(1f).padding(horizontal = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "مستحقات $holderName",
+                                        color = Color(0xFFFFE6A3),
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    val holderAmountText = "${advMoney(holderAmount)} جنيه"
+                                    Text(
+                                        holderAmountText,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color.White,
+                                        fontSize = when {
+                                            holderAmountText.length >= 14 -> 17.sp
+                                            holderAmountText.length >= 12 -> 19.sp
+                                            holderAmountText.length >= 10 -> 21.sp
+                                            else -> 23.sp
+                                        },
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     }
@@ -510,24 +540,38 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier.size(10.dp).background(Color(0xFF78A995), RoundedCornerShape(50))
-                                )
-                                Spacer(Modifier.width(13.dp))
-                                Text(worker, color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
-                                    color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                            if (LocalDensity.current.fontScale >= 1.2f) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(worker, color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                                    Text(
+                                        if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
+                                        color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 2
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(10.dp).background(Color(0xFF78A995), RoundedCornerShape(50)))
+                                    Spacer(Modifier.width(13.dp))
+                                    Text(worker, color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        if (workerTotal > 0.0) "${advMoney(workerTotal)} جنيه" else "لا توجد سلف",
+                                        color = if (workerTotal > 0.0) AdvGreen else Color(0xFF7A8580),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
