@@ -109,6 +109,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /monthly_closings/{monthId} {
+      allow read: if isVerifiedEmployee();
+      allow create: if isVerifiedEmployee()
+        && request.auth.token.employee_name == 'سامي هنداوي'
+        && request.resource.data.createdBy == 'سامي هنداوي'
+        && request.resource.data.monthKey == monthId
+        && request.resource.data.fundingTotal is number
+        && request.resource.data.expensesTotal is number;
+      allow update, delete: if false;
+    }
+
     match /custody_periods/{periodId} {
       allow read: if isVerifiedEmployee();
       allow create: if isVerifiedEmployee()
