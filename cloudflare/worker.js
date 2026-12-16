@@ -149,7 +149,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         const body = await request.json();
         const eventType = body?.eventType;
         const documentId = typeof body?.documentId === "string" ? body.documentId : "";
-        const collections = { expense: "expenses", expense_review: "expenses", funding: "custody_transactions", settlement: "custody_periods" };
+        const collections = { expense: "expenses", expense_review: "expenses", funding: "custody_transactions", settlement: "custody_periods", monthly_report: "monthly_closings" };
         const collection = collections[eventType];
         if (!collection || !/^[a-zA-Z0-9_-]{1,128}$/.test(documentId)) return json({ error: "invalid_request" }, 400);
 
@@ -168,7 +168,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         }
         const eventDoc = await eventResponse.json();
         const fields = eventDoc.fields || {};
-        const employeeName = (fields.employeeName?.stringValue || "").trim();
+        const employeeName = (fields.employeeName?.stringValue || (eventType === "monthly_report" ? "الإدارة المالية" : "")).trim();
         const createdBy = (fields.createdBy?.stringValue || "").trim();
         const eventEmployee = (fields.employeeName?.stringValue || "").trim();
         if (!employeeName || !createdBy) return json({ error: "invalid_event" }, 400);
@@ -193,11 +193,13 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         }
         if (eventType === "funding" && fields.type?.stringValue !== "funding") return json({ error: "invalid_event" }, 400);
         if (eventType === "expense_review" && fields.needsManagerReview?.booleanValue !== true) return json({ error: "invalid_event" }, 400);
+        if (eventType === "monthly_report" && callerName !== "سامي هنداوي") return json({ error: "forbidden" }, 403);
         if (eventType === "settlement" && callerName !== "سامي هنداوي") return json({ error: "forbidden" }, 403);
 
         let recipients = [];
         if (eventType === "expense") recipients = ["سامي هنداوي", "عمرو سامي", "عبدالله"];
         if (eventType === "expense_review") recipients = ["عمرو سامي", "عبدالله"];
+        if (eventType === "monthly_report") recipients = ["سامي هنداوي"];
         if (eventType === "funding") recipients = [eventEmployee];
         if (eventType === "settlement") recipients = ["سامي هنداوي", eventEmployee];
         recipients = [...new Set(recipients)];
@@ -270,6 +272,21 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         } else if (eventType === "expense_review") {
           title = "مصروف محتاج مراجعة";
           message = `في مصروف جديد من ${employeeName} محتاج تراجع تصنيفه.`;
+        } else if (eventType === "monthly_report") {
+          const numberValue = value => Number(value?.doubleValue ?? value?.integerValue ?? 0);
+          const employeeLines = (fields.employeeTotals?.arrayValue?.values || []).map(item => {
+            const row = item.mapValue?.fields || {};
+            return (row.employee?.stringValue || "") + ": " + numberValue(row.amount).toLocaleString("en-US") + " جنيه";
+          });
+          const categoryLines = (fields.categoryTotals?.arrayValue?.values || []).map(item => {
+            const row = item.mapValue?.fields || {};
+            return (row.category?.stringValue || "") + ": " + numberValue(row.amount).toLocaleString("en-US") + " جنيه";
+          });
+          title = "التقرير الشهري - " + (fields.monthLabel?.stringValue || "");
+          message = "إجمالي التمويل: " + numberValue(fields.fundingTotal).toLocaleString("en-US") +
+            " جنيه\\nإجمالي المصروفات: " + numberValue(fields.expensesTotal).toLocaleString("en-US") +
+            " جنيه" + (employeeLines.length ? "\\n" + employeeLines.join("\\n") : "") +
+            (categoryLines.length ? "\\nالتصنيفات:\\n" + categoryLines.join("\\n") : "");
         } else if (eventType === "funding") {
           title = "تمويل عهدة";
           message = `تم تمويل عهدتك بمبلغ ${amount.toLocaleString("en-US")} جنيه.`;
