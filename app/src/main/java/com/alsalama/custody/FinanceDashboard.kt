@@ -95,11 +95,16 @@ internal fun FinanceDashboardScreen(
     onOpenStatistics: () -> Unit = {},
     onOpenReview: () -> Unit = {},
     onSignOut: () -> Unit,
-    headerName: String = "سامي"
+    headerName: String = "سامي",
+    allowMonthlyClose: Boolean = false,
+    onOpenMonthlyClose: () -> Unit = {}
 ) {
     var expenses by remember { mutableStateOf<List<FinanceExpense>>(emptyList()) }
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
     var custodyPeriods by remember { mutableStateOf<List<FinanceCustodyPeriod>>(emptyList()) }
+    var workerAdvanceDocs by remember { mutableStateOf<List<com.google.firebase.firestore.DocumentSnapshot>>(emptyList()) }
+    var monthlyClosingKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var dismissedMonthlyPrompt by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var expensesLoaded by remember { mutableStateOf(false) }
     var movementsLoaded by remember { mutableStateOf(false) }
@@ -174,6 +179,12 @@ internal fun FinanceDashboardScreen(
                     error = null
                 }
             }
+        val workerAdvanceListener = db.collection("worker_advances").addSnapshotListener { snapshot, advanceError ->
+            if (advanceError == null && snapshot != null) workerAdvanceDocs = snapshot.documents
+        }
+        val monthlyClosingListener = db.collection("monthly_closings").addSnapshotListener { snapshot, closingError ->
+            if (closingError == null && snapshot != null) monthlyClosingKeys = snapshot.documents.map { it.id }.toSet()
+        }
         val periodsListener: ListenerRegistration = db.collection("custody_periods")
             .addSnapshotListener { snapshot, periodError ->
                 if (periodError != null) {
@@ -199,6 +210,8 @@ internal fun FinanceDashboardScreen(
             expenseListener.remove()
             movementListener.remove()
             periodsListener.remove()
+            workerAdvanceListener.remove()
+            monthlyClosingListener.remove()
         }
     }
 
@@ -236,6 +249,35 @@ internal fun FinanceDashboardScreen(
     val legacyExpenses = openExpenses.filter { it.id !in linkedExpenseIds }.sumOf { it.amount }
     val totalExpenses = ledgerExpenses + legacyExpenses
     val remaining = totalFunding - totalExpenses - totalReturns + totalReimbursements
+    val currentMonthStart = Calendar.getInstance(TimeZone.getTimeZone("Africa/Cairo")).apply {
+        set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.time
+    val previousMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(
+        Calendar.getInstance(TimeZone.getTimeZone("Africa/Cairo")).apply { time = currentMonthStart; add(Calendar.MONTH, -1) }.time
+    )
+    val oldAdvanceOutstanding = workerAdvanceDocs.any { doc ->
+        doc.getBoolean("cleared") != true &&
+            (doc.getTimestamp("createdAt")?.toDate() ?: (doc.get("createdAtLocal") as? Date))?.before(currentMonthStart) == true
+    }
+    val hasUnclosedPreviousMonth = openExpenses.any { it.date?.before(currentMonthStart) == true } ||
+        openMovements.any { it.date?.before(currentMonthStart) == true } || oldAdvanceOutstanding
+    val monthlyCloseNeeded = allowMonthlyClose && !loading && previousMonthKey !in monthlyClosingKeys && hasUnclosedPreviousMonth
+
+    LaunchedEffect(monthlyCloseNeeded, previousMonthKey) {
+        if (monthlyCloseNeeded) {
+            dismissedMonthlyPrompt = false
+            val reminderPrefs = context.getSharedPreferences("alsalama_monthly_reminders", android.content.Context.MODE_PRIVATE)
+            if (reminderPrefs.getString("last_notified_month", null) != previousMonthKey) {
+                SalamaPush.showNotification(
+                    context, "تذكير بتصفية العهد",
+                    "الشهر الجديد بدأ. افتح التطبيق وصفّي عهد وسلف الشهر اللي فات.",
+                    "monthly_close", previousMonthKey, "سامي هنداوي"
+                )
+                reminderPrefs.edit().putString("last_notified_month", previousMonthKey).apply()
+            }
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
         Column(
@@ -270,6 +312,28 @@ internal fun FinanceDashboardScreen(
                         FinanceMetric("العهد", totalFunding, Color.White, Modifier.weight(1f))
                         FinanceMetric("المصروفات", totalExpenses, Color(0xFFFFD5B7), Modifier.weight(1f))
                         FinanceMetric("المتبقي", remaining, if (remaining < -0.009) Color(0xFFFF5B5B) else Color(0xFFB7F0CB), Modifier.weight(1f))
+                    }
+                }
+            }
+
+            if (monthlyCloseNeeded && !dismissedMonthlyPrompt) {
+                Spacer(Modifier.height(12.dp))
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7E6))) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp)) {
+                        Text("📅", fontSize = 30.sp)
+                        Text("بدأ شهر جديد، محتاجين نصفي عهد الشهر اللي فات",
+                            color = FinanceDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("صفي العهد والسلف علشان حسابات الشهر الجديد تظهر لوحدها.",
+                            color = FinanceMuted, fontSize = 13.sp)
+                        Spacer(Modifier.height(9.dp))
+                        Button(onClick = onOpenMonthlyClose, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen)) {
+                            Text("تصفية جميع العهد الآن", fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { dismissedMonthlyPrompt = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("لاحقًا", color = FinanceMuted)
+                        }
                     }
                 }
             }
