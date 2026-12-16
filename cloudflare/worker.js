@@ -230,18 +230,31 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         }
         const googleToken = globalThis.__salamaGoogleToken.value;
 
-        const tokenListUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/device_tokens?pageSize=100`;
-        const tokenResponse = await fetch(tokenListUrl, { headers: { Authorization: `Bearer ${googleToken}` } });
-        if (!tokenResponse.ok) {
-          console.error({ event: "notify_token_lookup_failed", status: tokenResponse.status });
-          return json({ error: "token_lookup_failed" }, 502);
-        }
-        const tokenData = await tokenResponse.json();
-        const deviceTokens = (tokenData.documents || [])
-          .filter(doc => recipients.includes(doc.fields?.employeeName?.stringValue))
-          .map(doc => doc.fields?.token?.stringValue)
-          .filter(Boolean);
-        if (!deviceTokens.length) {
+        // Read every registered device page so workers are never skipped when
+        // the device_tokens collection grows beyond the first 100 documents.
+        const deviceTokens = [];
+        let pageToken = "";
+        do {
+          const tokenUrl = new URL(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/device_tokens`);
+          tokenUrl.searchParams.set("pageSize", "100");
+          if (pageToken) tokenUrl.searchParams.set("pageToken", pageToken);
+          const tokenResponse = await fetch(tokenUrl.toString(), {
+            headers: { Authorization: `Bearer ${googleToken}` }
+          });
+          if (!tokenResponse.ok) {
+            console.error({ event: "notify_token_lookup_failed", status: tokenResponse.status });
+            return json({ error: "token_lookup_failed" }, 502);
+          }
+          const tokenData = await tokenResponse.json();
+          for (const doc of tokenData.documents || []) {
+            const registeredName = (doc.fields?.employeeName?.stringValue || "").trim();
+            const token = doc.fields?.token?.stringValue || "";
+            if (recipients.includes(registeredName) && token) deviceTokens.push(token);
+          }
+          pageToken = tokenData.nextPageToken || "";
+        } while (pageToken);
+        const uniqueDeviceTokens = [...new Set(deviceTokens)];
+        if (!uniqueDeviceTokens.length) {
           console.warn({ event: "notify_no_registered_devices", recipients });
           return json({ ok: true, sent: 0, reason: "no_registered_devices" });
         }
@@ -262,7 +275,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
 
         let sent = 0;
         let failed = 0;
-        for (const token of deviceTokens) {
+        for (const token of uniqueDeviceTokens) {
           const fcmResponse = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
             method: "POST",
             headers: { Authorization: `Bearer ${googleToken}`, "content-type": "application/json" },
@@ -298,7 +311,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
             });
           }
         }
-        console.log({ event: "notify_finished", sent, failed, matchedDevices: deviceTokens.length, recipientCount: recipients.length });
+        console.log({ event: "notify_finished", sent, failed, matchedDevices: uniqueDeviceTokens.length, recipientCount: recipients.length });
         return json({ ok: failed === 0, sent, failed, recipients: recipients.length });
       } catch (error) {
         console.error({ event: "notify_unhandled_error", errorName: error?.name || "Error" });
