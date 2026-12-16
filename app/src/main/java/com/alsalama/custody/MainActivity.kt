@@ -398,6 +398,7 @@ private fun SignedInScreen(
             showFinancialActions -> { showFinancialActions = false; returnToFinancialActions = false }
             selectedPerson != null -> {
                 selectedPerson = null
+                // Clear the notification target on both toolbar Back and Android system Back.
                 highlightedExpenseId = null
             }
             openedSection != null -> openedSection = null
