@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -79,8 +80,15 @@ internal object SalamaPush {
                         .put("documentId", documentId)
                         .toString()
                     connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                    // Notification delivery is best-effort and never changes the saved transaction.
-                    connection.responseCode
+                    // Record delivery outcome without logging employee data or tokens.
+                    val responseCode = connection.responseCode
+                    val responseBody = (if (responseCode in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    if (responseCode !in 200..299) {
+                        Log.w("SalamaPush", "Notification request failed: HTTP $responseCode")
+                    } else {
+                        Log.i("SalamaPush", "Notification request accepted: HTTP $responseCode")
+                    }
                 } catch (_: Exception) {
                 } finally {
                     connection?.disconnect()
