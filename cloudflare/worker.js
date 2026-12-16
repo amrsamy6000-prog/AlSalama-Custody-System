@@ -281,19 +281,11 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
             headers: { Authorization: `Bearer ${googleToken}`, "content-type": "application/json" },
             body: JSON.stringify({ message: {
               token,
-              // A notification payload lets Android display the full title and body
-              // while the app is backgrounded or its activity is not running.
-              notification: { title, body: message },
-              // Keep the same data payload so tapping the system notification
-              // opens the exact expense inside the app.
+              // Data-only high-priority delivery lets the app build the notification
+              // itself and play its original Salama tone in foreground and background.
               data: { eventType, documentId, employeeName, title, body: message },
               android: {
-                priority: "HIGH",
-                notification: {
-                  channel_id: "salama_updates",
-                  sound: "default",
-                  visibility: "PUBLIC"
-                }
+                priority: "HIGH"
               }
             } })
           });
