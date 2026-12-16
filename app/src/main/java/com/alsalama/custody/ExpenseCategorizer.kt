@@ -97,8 +97,14 @@ private fun learnedCategory(
         if (sample.isBlank()) return@mapNotNull null
         if (input == sample) return@mapNotNull category to 1.0
         val sampleWords = sample.split(' ')
-        // Learn only from multi-word descriptions; a single common word is too ambiguous.
-        if (inputWords.size < 2 || sampleWords.size < 2) return@mapNotNull null
+        // A reviewed single word can be learned as an exact token when it is distinctive.
+        // Short/common words are still ignored to avoid accidental category matches.
+        if (sampleWords.size == 1) {
+            val learnedWord = sampleWords.single()
+            if (learnedWord.length < 4 || inputWords.none { it == learnedWord }) return@mapNotNull null
+            return@mapNotNull category to 0.86
+        }
+        if (inputWords.size < 2) return@mapNotNull null
         val matched = inputWords.count { word ->
             sampleWords.any { candidate ->
                 word == candidate || (word.length >= 4 && candidate.length >= 4 &&
