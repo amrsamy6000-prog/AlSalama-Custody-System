@@ -23,6 +23,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -1127,10 +1128,16 @@ private fun ExpenseEntryCard(
     isHighlighted: Boolean = false
 ) {
     val notificationPulse = remember(item.id) { Animatable(1f) }
-    LaunchedEffect(isHighlighted) {
-        if (isHighlighted) repeat(4) {
-            notificationPulse.animateTo(1.025f, tween(320))
-            notificationPulse.animateTo(1f, tween(320))
+    LaunchedEffect(isHighlighted, isNew) {
+        when {
+            isHighlighted -> repeat(4) {
+                notificationPulse.animateTo(1.035f, tween(300))
+                notificationPulse.animateTo(1f, tween(300))
+            }
+            isNew -> repeat(2) {
+                notificationPulse.animateTo(1.012f, tween(260))
+                notificationPulse.animateTo(1f, tween(260))
+            }
         }
     }
     var showFundingSource by remember(item.id) { mutableStateOf(false) }
@@ -1148,7 +1155,18 @@ private fun ExpenseEntryCard(
                 )
             },
         shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = if (isHighlighted) Color(0xFFE2F2E8) else cardBackground),
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                isHighlighted -> Color(0xFFD8F0E0)
+                isNew -> Color(0xFFF0F8F2)
+                else -> cardBackground
+            }
+        ),
+        border = when {
+            isHighlighted -> BorderStroke(2.dp, Color(0xFF258451))
+            isNew -> BorderStroke(1.dp, Color(0xFF9BCBAA))
+            else -> null
+        },
         elevation = CardDefaults.cardElevation(defaultElevation = if (isHistorical) 0.dp else 2.dp)
     ) {
         Column(
@@ -1183,7 +1201,7 @@ private fun ExpenseEntryCard(
                 if (isHistorical || isNew) {
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(
-                        if (isHistorical) "مصروف قديم" else "جديد",
+                        if (isHistorical) "مصروف قديم" else "غير مقروء",
                         modifier = Modifier
                             .background(
                                 if (isHistorical) Color(0xFFCDD2D8) else Color(0xFFDDEBE1),
@@ -1283,6 +1301,7 @@ private fun PersonExpensesScreen(
     var seenExpenseIds by remember(person) {
         mutableStateOf(seenPreferences.getStringSet("seen_ids", emptySet())?.toSet() ?: emptySet())
     }
+    var newOnThisVisitExpenseIds by remember(person) { mutableStateOf<Set<String>>(emptySet()) }
     var expenses by remember(person) { mutableStateOf<List<ExpenseRecord>>(emptyList()) }
     var custodyMovements by remember(person) { mutableStateOf<List<PersonCustodyMovement>>(emptyList()) }
     var movementsLoaded by remember(person) { mutableStateOf(false) }
@@ -1374,13 +1393,26 @@ private fun PersonExpensesScreen(
     val expenseDays = activeExpenses.filter { it.createdAt != null }
         .groupBy { expenseDayStart(it.createdAt!!).time }
         .toSortedMap(compareByDescending { it })
-    LaunchedEffect(activeExpenses.map { it.id }.toSet()) {
-        seenExpenseIds = seenExpenseIds + activeExpenses.map { it.id }
+    val activeExpenseIds = activeExpenses.map { it.id }.toSet()
+    LaunchedEffect(activeExpenseIds) {
+        // Keep first-view markers visible for this visit; persist read state when leaving.
+        newOnThisVisitExpenseIds = activeExpenseIds - seenExpenseIds
+        seenExpenseIds = seenExpenseIds + activeExpenseIds
     }
 
+    val deviceDensity = LocalDensity.current
+    val useStackedHeader = deviceDensity.fontScale >= 1.2f
+    val comfortableDensity = remember(deviceDensity.density, deviceDensity.fontScale) {
+        androidx.compose.ui.unit.Density(
+            deviceDensity.density,
+            deviceDensity.fontScale.coerceAtMost(1.18f)
+        )
+    }
+
+    CompositionLocalProvider(LocalDensity provides comfortableDensity) {
     Surface(modifier = Modifier.fillMaxSize(), color = PageBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (LocalDensity.current.fontScale >= 1.2f) {
+            if (useStackedHeader) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -1477,7 +1509,7 @@ private fun PersonExpensesScreen(
                             val item = dayExpenses[index]
                             ExpenseEntryCard(
                                 item = item,
-                                isNew = item.id !in seenExpenseIds,
+                                isNew = item.id in newOnThisVisitExpenseIds,
                                 isHistorical = false,
                                 isHighlighted = item.id == highlightExpenseId
                             )
@@ -1515,6 +1547,7 @@ private fun PersonExpensesScreen(
         }
     }
 
+    }
     if (showNoOpenCustodyDialog) {
         AlertDialog(
             onDismissRequest = { showNoOpenCustodyDialog = false },
