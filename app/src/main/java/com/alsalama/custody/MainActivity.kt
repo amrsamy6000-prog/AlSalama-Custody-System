@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
             ?: intent?.getStringExtra("documentId").orEmpty()
         val employeeName = intent?.getStringExtra("salama_employee_name")
             ?: intent?.getStringExtra("employeeName").orEmpty()
-        if (eventType != "expense" || documentId.isBlank() || employeeName.isBlank()) return null
+        if (eventType !in setOf("expense", "expense_review") || documentId.isBlank() || employeeName.isBlank()) return null
         return NotificationTarget(eventType, documentId, employeeName)
     }
 
@@ -348,7 +348,19 @@ private fun SignedInScreen(
 
     LaunchedEffect(account.code, notificationTarget?.documentId) {
         notificationTarget?.let { target ->
-            if (target.eventType == "expense") {
+            if (target.eventType == "expense_review") {
+                if (isAdminManager) {
+                    professionalMode = true
+                    selectedPerson = null
+                    openedSection = "مصروفات تحتاج مراجعة"
+                    showSettlement = false
+                    showFunding = false
+                    showFinancialActions = false
+                    showStatistics = false
+                    showNotifications = false
+                }
+                onNotificationHandled()
+            } else if (target.eventType == "expense") {
                 val canonicalPerson = canonicalExpensePersonName(target.employeeName)
                 // The first route to display this expense (notification OR expense page) owns its
                 // one-time animation. Reopening an already-seen notification must not replay it.
