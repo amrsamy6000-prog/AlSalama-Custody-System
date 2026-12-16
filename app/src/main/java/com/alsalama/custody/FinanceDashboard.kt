@@ -64,7 +64,7 @@ private val FinanceDark = Color(0xFF153F35)
 private val FinanceMuted = Color(0xFF718079)
 private val FinancePeople = listOf("عمرو سامي", "عبدالله", "أحمد حسن", "أحمد حمدي", "محمد السيد", "أحمد ياسر")
 
-private data class FinanceExpense(val id: String, val employeeName: String, val amount: Double, val date: Date?)
+private data class FinanceExpense(val id: String, val employeeName: String, val amount: Double, val date: Date?, val needsReview: Boolean = false)
 private data class CustodyMovement(
     val employeeName: String,
     val type: String,
@@ -140,7 +140,8 @@ internal fun FinanceDashboardScreen(
                                 (it.get("amount") as? Number)?.toDouble() ?: 0.0,
                                 it.getTimestamp("createdAt")?.toDate()
                                     ?: it.getTimestamp("createdAtLocal")?.toDate()
-                                    ?: (it.get("createdAtLocal") as? Date)
+                                    ?: (it.get("createdAtLocal") as? Date),
+                                it.getBoolean("needsManagerReview") == true
                             )
                         }
                     expensesLoaded = true
@@ -302,7 +303,21 @@ internal fun FinanceDashboardScreen(
                     ) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("📝", fontSize = 22.sp)
-                            Text("مصروفات تحتاج مراجعة", color = FinanceDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("مصروفات تحتاج مراجعة", color = FinanceDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                val pendingReviewCount = expenses.count { it.needsReview }
+                                if (pendingReviewCount > 0) {
+                                    Spacer(Modifier.size(6.dp))
+                                    Box(
+                                        Modifier.size(23.dp).background(Color(0xFFD93025), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(if (pendingReviewCount > 99) "99+" else pendingReviewCount.toString(),
+                                            color = Color.White, fontSize = if (pendingReviewCount > 99) 8.sp else 10.sp,
+                                            fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -883,7 +898,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { item ->
                         Card(
-                            Modifier.weight(1f).padding(bottom = 9.dp).clickable(enabled = item.name in DetailedStatisticsCategories) {
+                            Modifier.weight(1f).padding(bottom = 9.dp).clickable {
                                 selectedCategory = item.name
                             },
                             shape = RoundedCornerShape(14.dp),
@@ -1086,6 +1101,27 @@ private fun ExpenseCategoryDetailsScreen(
                                 }
                             }
                         }
+                }
+                else -> {
+                    rows.sortedByDescending { it.date?.time ?: 0L }.forEach { expense ->
+                        Card(
+                            Modifier.fillMaxWidth().padding(bottom = 7.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(expense.description.ifBlank { category },
+                                    Modifier.weight(1f), color = FinanceDark, fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.width(10.dp))
+                                Text(statisticsMoney(expense.amount) + " ج",
+                                    color = FinanceGreen, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
                 }
             }
             if (rows.isEmpty()) Text("لا توجد مصروفات لهذا التصنيف خلال الشهر.", color = FinanceMuted, fontSize = 13.sp)
