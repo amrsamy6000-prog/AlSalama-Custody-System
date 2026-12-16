@@ -10,6 +10,7 @@ on:
     branches:
       - setup/android-app-foundation
       - features/financial-reports
+      - feature/monthly-close-and-review
     paths:
       - 'app/**'
       - 'gradle/**'
