@@ -197,7 +197,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         if (eventType === "settlement" && callerName !== "سامي هنداوي") return json({ error: "forbidden" }, 403);
 
         let recipients = [];
-        if (eventType === "expense") recipients = ["سامي هنداوي", "عمرو سامي", "عبدالله"];
+        if (eventType === "expense") recipients = fields.needsManagerReview?.booleanValue === true ? ["سامي هنداوي"] : ["سامي هنداوي", "عمرو سامي", "عبدالله"];
         if (eventType === "expense_review") recipients = ["عمرو سامي", "عبدالله"];
         if (eventType === "monthly_report") recipients = ["سامي هنداوي"];
         if (eventType === "funding") recipients = [eventEmployee];
