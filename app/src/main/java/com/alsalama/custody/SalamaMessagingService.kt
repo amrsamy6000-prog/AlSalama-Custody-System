@@ -6,8 +6,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import kotlin.math.PI
+import kotlin.math.sin
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -19,7 +26,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val SALAMA_CHANNEL_ID = "salama_updates"
+private const val SALAMA_CHANNEL_ID = "salama_updates_v2"
 private const val SALAMA_WORKER_URL = "https://alsalama-auth.amrsamy6000.workers.dev/notify"
 
 class SalamaMessagingService : FirebaseMessagingService() {
@@ -36,11 +43,71 @@ class SalamaMessagingService : FirebaseMessagingService() {
         val body = message.data["body"]?.takeIf { it.isNotBlank() }
             ?: message.notification?.body?.takeIf { it.isNotBlank() }
             ?: "لديك تحديث جديد."
+        SalamaPush.playNotificationSound()
         SalamaPush.showNotification(this, title, body, message.data["eventType"].orEmpty(), message.data["documentId"].orEmpty(), message.data["employeeName"].orEmpty())
     }
 }
 
 internal object SalamaPush {
+    fun playNotificationSound() {
+        // Original four-note Salama signature: short, warm ascending chime.
+        // Generated in memory so no bundled copyrighted sound or external file is needed.
+        val sampleRate = 44_100
+        val durationMs = 820
+        val samples = ShortArray(sampleRate * durationMs / 1_000)
+        val notes = listOf(
+            Triple(523.25, 0.00, 0.15),
+            Triple(659.25, 0.16, 0.15),
+            Triple(783.99, 0.34, 0.17),
+            Triple(1_046.50, 0.55, 0.20)
+        )
+        for (i in samples.indices) {
+            val time = i.toDouble() / sampleRate
+            var value = 0.0
+            for ((frequency, start, length) in notes) {
+                val localTime = time - start
+                if (localTime >= 0.0 && localTime < length) {
+                    val attack = (localTime / 0.012).coerceIn(0.0, 1.0)
+                    val release = ((length - localTime) / 0.055).coerceIn(0.0, 1.0)
+                    val envelope = minOf(attack, release)
+                    val fundamental = sin(2.0 * PI * frequency * localTime)
+                    val overtone = 0.16 * sin(2.0 * PI * frequency * 2.4 * localTime)
+                    value += (fundamental + overtone) * envelope * 0.19
+                }
+            }
+            samples[i] = (value.coerceIn(-0.8, 0.8) * Short.MAX_VALUE).toInt().toShort()
+        }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(sampleRate)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(format)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(samples.size * 2)
+            .build()
+        try {
+            track.write(samples, 0, samples.size)
+            track.play()
+            Handler(Looper.getMainLooper()).postDelayed({
+                try {
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+                } catch (_: IllegalStateException) {
+                } finally {
+                    track.release()
+                }
+            }, durationMs.toLong() + 180L)
+        } catch (_: Exception) {
+            track.release()
+        }
+    }
+
     fun registerCurrentDevice() {
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token -> registerToken(token) }
@@ -102,7 +169,13 @@ internal object SalamaPush {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 SALAMA_CHANNEL_ID, "تحديثات العهد والمصروفات", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "إشعارات المصروفات وتمويل وتصفية العهد" }
+            ).apply {
+                description = "إشعارات المصروفات وتمويل وتصفية العهد"
+                setSound(null, AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+            }
             manager.createNotificationChannel(channel)
         }
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
@@ -131,7 +204,7 @@ internal object SalamaPush {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .setDefaults(Notification.DEFAULT_ALL)
+            .setDefaults(0)
             .build()
         manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
     }
