@@ -1139,13 +1139,13 @@ private fun expenseCategoryIcon(category: String): String = when (displayExpense
     else -> "📌"
 }
 
-@Composable
 private fun canonicalExpensePersonName(name: String): String =
     when (name) {
         "عمرو" -> "عمرو سامي"
         else -> name
     }
 
+@Composable
 private fun ExpenseEntryCard(
     item: ExpenseRecord,
     isNew: Boolean,
