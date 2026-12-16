@@ -149,7 +149,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         const body = await request.json();
         const eventType = body?.eventType;
         const documentId = typeof body?.documentId === "string" ? body.documentId : "";
-        const collections = { expense: "expenses", funding: "custody_transactions", settlement: "custody_periods" };
+        const collections = { expense: "expenses", expense_review: "expenses", funding: "custody_transactions", settlement: "custody_periods" };
         const collection = collections[eventType];
         if (!collection || !/^[a-zA-Z0-9_-]{1,128}$/.test(documentId)) return json({ error: "invalid_request" }, 400);
 
@@ -192,10 +192,12 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
           return json({ error: "event_owner_mismatch" }, 403);
         }
         if (eventType === "funding" && fields.type?.stringValue !== "funding") return json({ error: "invalid_event" }, 400);
+        if (eventType === "expense_review" && fields.needsManagerReview?.booleanValue !== true) return json({ error: "invalid_event" }, 400);
         if (eventType === "settlement" && callerName !== "سامي هنداوي") return json({ error: "forbidden" }, 403);
 
         let recipients = [];
         if (eventType === "expense") recipients = ["سامي هنداوي", "عمرو سامي", "عبدالله"];
+        if (eventType === "expense_review") recipients = ["عمرو سامي", "عبدالله"];
         if (eventType === "funding") recipients = [eventEmployee];
         if (eventType === "settlement") recipients = ["سامي هنداوي", eventEmployee];
         recipients = [...new Set(recipients)];
@@ -265,6 +267,9 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         if (eventType === "expense") {
           title = "مصروف جديد";
           message = `تم تسجيل مصروف ${employeeName} بقيمة ${amount.toLocaleString("en-US")} جنيه.`;
+        } else if (eventType === "expense_review") {
+          title = "مصروف محتاج مراجعة";
+          message = `في مصروف جديد من ${employeeName} محتاج تراجع تصنيفه.`;
         } else if (eventType === "funding") {
           title = "تمويل عهدة";
           message = `تم تمويل عهدتك بمبلغ ${amount.toLocaleString("en-US")} جنيه.`;
