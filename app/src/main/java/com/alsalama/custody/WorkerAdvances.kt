@@ -17,6 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,9 +87,17 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
     var showAddWorker by remember { mutableStateOf(false) }
     var newWorkerName by remember { mutableStateOf("") }
     var addingWorker by remember { mutableStateOf(false) }
-    var showConfirm by remember { mutableStateOf(false) }
+    val amountFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     var savedSuccessfully by remember { mutableStateOf(false) }
     val value = amount.trim().toDoubleOrNull()
+
+    LaunchedEffect(selectedWorker) {
+        if (selectedWorker != null) {
+            amountFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     DisposableEffect(Unit) {
         val registration = FirebaseFirestore.getInstance()
@@ -203,7 +214,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                                 amount = normalizeAdvAmount(input)
                                 error = null
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusRequester(amountFocusRequester),
                             singleLine = true,
                             placeholder = { Text("0") },
                             textStyle = androidx.compose.ui.text.TextStyle(
@@ -220,36 +231,11 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                 }
                 Spacer(Modifier.height(18.dp))
                 Button(
-                    onClick = { showConfirm = true },
-                    enabled = !saving && value != null && value > 0,
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AdvGreen)
-                ) {
-                    Text("تأكيد تسجيل السلفة", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-
-    if (showConfirm) {
-        AlertDialog(
-            onDismissRequest = { if (!saving) showConfirm = false },
-            title = { Text("تأكيد السلفة", color = AdvDark, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Text(
-                    "تأكيد تسجيل سلفة بقيمة ${advMoney(value ?: 0.0)} جنيه للعامل ${selectedWorker.orEmpty()}؟",
-                    color = AdvDark, fontSize = 16.sp
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !saving,
                     onClick = {
                         val workerName = selectedWorker.orEmpty()
                         val amountValue = value
                         if (workerName.isBlank() || amountValue == null || amountValue <= 0.0) {
                             error = "اكتب مبلغ سلفة صحيح."
-                            showConfirm = false
                         } else {
                             saving = true
                             val advance = hashMapOf<String, Any>(
@@ -262,30 +248,26 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                                 .document(UUID.randomUUID().toString()).set(advance)
                                 .addOnSuccessListener {
                                     saving = false
-                                    showConfirm = false
                                     savedSuccessfully = true
+                                    keyboardController?.hide()
                                     playSalamaSuccessSound()
                                 }
                                 .addOnFailureListener { e ->
                                     saving = false
-                                    showConfirm = false
                                     error = "تعذر تسجيل السلفة [" +
                                         ((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName) +
                                         "]: " + (e.localizedMessage ?: "حاول مرة أخرى")
                                 }
                         }
-                    }
+                    },
+                    enabled = !saving && value != null && value > 0,
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AdvGreen)
                 ) {
-                    Text(if (saving) "جارٍ التسجيل..." else "تأكيد", color = AdvGreen, fontWeight = FontWeight.Bold)
+                    Text("تأكيد تسجيل السلفة", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirm = false }, enabled = !saving) {
-                    Text("مراجعة المبلغ", color = AdvGreen)
-                }
-            },
-            containerColor = Color.White
-        )
+            }
+        }
     }
 
     if (showAddWorker) {
