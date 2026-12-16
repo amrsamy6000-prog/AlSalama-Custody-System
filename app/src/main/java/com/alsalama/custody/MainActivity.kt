@@ -335,6 +335,7 @@ private fun SignedInScreen(
     var showStatistics by remember(account.code) { mutableStateOf(false) }
     var showNotifications by remember(account.code) { mutableStateOf(false) }
     var showWorkerAdvances by remember(account.code) { mutableStateOf(false) }
+    var showMonthlyClose by remember(account.code) { mutableStateOf(false) }
     var showQuickAdvance by remember(account.code) { mutableStateOf(false) }
     var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
@@ -379,9 +380,10 @@ private fun SignedInScreen(
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showQuickAdvance || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showMonthlyClose || showQuickAdvance || professionalMode
     ) {
         when {
+            showMonthlyClose -> showMonthlyClose = false
             showQuickAdvance -> showQuickAdvance = false
             showWorkerAdvances -> { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true }
             showSettlement -> showSettlement = false
@@ -403,6 +405,11 @@ private fun SignedInScreen(
             openedSection != null -> openedSection = null
             professionalMode -> professionalMode = false
         }
+    }
+
+    if (showMonthlyClose) {
+        MonthlyClosingScreen(createdBy = account.displayName, onBack = { showMonthlyClose = false })
+        return
     }
 
     if (showQuickAdvance) {
@@ -560,7 +567,9 @@ private fun SignedInScreen(
             },
             onOpenFinancialActions = { showFinancialActions = true },
             onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
-            onSignOut = onSignOut
+            onSignOut = onSignOut,
+            allowMonthlyClose = true,
+            onOpenMonthlyClose = { showMonthlyClose = true }
         )
         return
     }
@@ -1375,7 +1384,7 @@ private fun PersonExpensesScreen(
         val periodsRegistration = db.collection("custody_periods").addSnapshotListener { snapshot, periodError ->
             if (periodError == null && snapshot != null) {
                 closedAt = snapshot.documents.filter { it.getString("employeeName") in names }
-                    .mapNotNull { it.getTimestamp("closedAt")?.toDate() ?: (it.get("closedAtLocal") as? Date) }
+                    .mapNotNull { (it.get("closedAtLocal") as? Date) ?: it.getTimestamp("closedAt")?.toDate() }
                     .maxByOrNull { it.time }
             }
         }
