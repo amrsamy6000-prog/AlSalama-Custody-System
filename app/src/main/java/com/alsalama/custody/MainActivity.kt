@@ -325,6 +325,7 @@ private fun SignedInScreen(
     onNotificationHandled: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
+    val context = LocalContext.current
     var openedSection by remember(account.code) { mutableStateOf<String?>(null) }
     var professionalMode by remember(account.code) { mutableStateOf(false) }
     var selectedPerson by remember(account.code) { mutableStateOf<String?>(null) }
