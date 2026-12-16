@@ -357,6 +357,14 @@ private fun SignedInScreen(
                     .edit()
                     .putLong("last_read_$readPerson", System.currentTimeMillis())
                     .apply()
+                // Opening an expense from its notification means this exact expense has now been seen.
+                val seenPrefs = context.getSharedPreferences(
+                    "seen_expenses_${target.employeeName}", Context.MODE_PRIVATE
+                )
+                val seenIds = seenPrefs.getStringSet("seen_ids", emptySet())?.toMutableSet()
+                    ?: mutableSetOf()
+                seenIds.add(target.documentId)
+                seenPrefs.edit().putStringSet("seen_ids", seenIds).apply()
                 selectedPerson = target.employeeName
                 professionalMode = true
                 openedSection = null
@@ -1200,23 +1208,16 @@ private fun ExpenseEntryCard(
                         modifier = Modifier.background(Color(0xFFFFE9C7), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
                         color = Color(0xFF8A570B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                if (isNew || isHighlighted) {
+                if (isNew) {
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(
                         "جديد",
                         modifier = Modifier
-                            .background(Color(0xFFDDFBE8), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
-                        color = Color(0xFF087A3D),
+                            .background(Color(0xFFE8F0F8), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        color = Color(0xFF365C78),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = androidx.compose.ui.text.TextStyle(
-                            shadow = androidx.compose.ui.graphics.Shadow(
-                                color = Color(0xFF5BFF9B),
-                                offset = Offset.Zero,
-                                blurRadius = 11f
-                            )
-                        )
+                        fontWeight = FontWeight.SemiBold
                     )
                 } else if (isHistorical) {
                     Spacer(modifier = Modifier.size(8.dp))
