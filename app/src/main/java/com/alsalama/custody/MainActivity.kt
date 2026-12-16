@@ -1371,7 +1371,6 @@ private fun PersonExpensesScreen(
             registration.remove()
             movementRegistration.remove()
             periodsRegistration.remove()
-            seenPreferences.edit().putStringSet("seen_ids", seenExpenseIds).apply()
         }
     }
 
@@ -1395,9 +1394,12 @@ private fun PersonExpensesScreen(
         .toSortedMap(compareByDescending { it })
     val activeExpenseIds = activeExpenses.map { it.id }.toSet()
     LaunchedEffect(activeExpenseIds) {
-        // Keep first-view markers visible for this visit; persist read state when leaving.
+        // Keep first-view markers visible for this visit; remember them for the next visit.
         newOnThisVisitExpenseIds = activeExpenseIds - seenExpenseIds
         seenExpenseIds = seenExpenseIds + activeExpenseIds
+    }
+    LaunchedEffect(seenExpenseIds) {
+        seenPreferences.edit().putStringSet("seen_ids", seenExpenseIds).apply()
     }
 
     val deviceDensity = LocalDensity.current
