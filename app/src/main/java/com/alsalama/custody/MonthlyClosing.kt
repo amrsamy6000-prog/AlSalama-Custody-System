@@ -187,7 +187,7 @@ internal fun MonthlyClosingScreen(createdBy: String, onBack: () -> Unit) {
                 Button(onClick = { confirm = true }, enabled = !saving && !exists && !done && hasActivity && createdBy == "سامي هنداوي", modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = MonthGreen)) {
                     Text(if (saving) "جارٍ التصفية..." else "تصفية جميع العهد الآن", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth(), enabled = !saving) { Text("لاحقًا", color = CloseMuted) }
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth(), enabled = !saving) { Text("لاحقًا", color = Color(0xFF718079)) }
             }
         }
     }
