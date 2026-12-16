@@ -1149,7 +1149,7 @@ private fun ExpenseEntryCard(
     val notificationPulse = remember(item.id) { Animatable(1f) }
     var showNotificationHighlight by remember(item.id) { mutableStateOf(false) }
     LaunchedEffect(isHighlighted, isNew) {
-        if (showNotificationHighlight) {
+        if (isHighlighted) {
             showNotificationHighlight = true
             repeat(4) {
                 notificationPulse.animateTo(1.035f, tween(300))
