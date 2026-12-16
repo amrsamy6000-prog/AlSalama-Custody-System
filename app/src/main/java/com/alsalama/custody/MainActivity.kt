@@ -942,6 +942,9 @@ private fun ExpenseQuickEntryScreen(
                             .set(expense)
                             .addOnSuccessListener {
                                 SalamaPush.notifyEvent("expense", expenseId)
+                                if (classification.needsManagerReview) {
+                                    SalamaPush.notifyEvent("expense_review", expenseId)
+                                }
                                 isPendingSync = false
                                 saveFailed = false
                                 val successMessages = listOf(
