@@ -348,6 +348,14 @@ private fun SignedInScreen(
         notificationTarget?.let { target ->
             if (target.eventType == "expense") {
                 highlightedExpenseId = target.documentId
+                val readPerson = when (target.employeeName) {
+                    "عمرو" -> "عمرو سامي"
+                    else -> target.employeeName
+                }
+                context.getSharedPreferences("alsalama_finance_unread", Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong("last_read_$readPerson", System.currentTimeMillis())
+                    .apply()
                 selectedPerson = target.employeeName
                 professionalMode = true
                 openedSection = null
@@ -554,7 +562,7 @@ private fun SignedInScreen(
             PersonExpensesScreen(
                 person = selectedPerson.orEmpty(),
                 onSettle = {},
-                onBack = { selectedPerson = null; professionalMode = false },
+                onBack = { selectedPerson = null; professionalMode = false; highlightedExpenseId = null },
                 onSignOut = onSignOut,
                 canSettle = false,
                 highlightExpenseId = highlightedExpenseId
@@ -1191,25 +1199,32 @@ private fun ExpenseEntryCard(
                         modifier = Modifier.background(Color(0xFFFFE9C7), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
                         color = Color(0xFF8A570B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                if (isHighlighted) {
+                if (isNew || isHighlighted) {
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(
-                        "وصل من الإشعار",
-                        modifier = Modifier.background(Color(0xFFCDE8D5), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-                        color = Color(0xFF245C3D), fontSize = 11.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-                if (isHistorical || isNew) {
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        if (isHistorical) "مصروف قديم" else "غير مقروء",
+                        "جديد",
                         modifier = Modifier
-                            .background(
-                                if (isHistorical) Color(0xFFCDD2D8) else Color(0xFFDDEBE1),
-                                RoundedCornerShape(8.dp)
+                            .background(Color(0xFFDDFBE8), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                        color = Color(0xFF087A3D),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = androidx.compose.ui.text.TextStyle(
+                            shadow = androidx.compose.ui.graphics.Shadow(
+                                color = Color(0xFF5BFF9B),
+                                offset = Offset.Zero,
+                                blurRadius = 11f
                             )
+                        )
+                    )
+                } else if (isHistorical) {
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        "مصروف قديم",
+                        modifier = Modifier
+                            .background(Color(0xFFCDD2D8), RoundedCornerShape(8.dp))
                             .padding(horizontal = 7.dp, vertical = 3.dp),
-                        color = if (isHistorical) Color(0xFF35404B) else Color(0xFF35634A),
+                        color = Color(0xFF35404B),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
