@@ -76,7 +76,7 @@ private data class AdvRow(val id: String, val worker: String, val holder: String
 
 @Composable
 internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, onBack: () -> Unit, onSaved: () -> Unit) {
-    var worker by remember { mutableStateOf("") }
+    var selectedWorker by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -84,6 +84,8 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
     var showAddWorker by remember { mutableStateOf(false) }
     var newWorkerName by remember { mutableStateOf("") }
     var addingWorker by remember { mutableStateOf(false) }
+    var showConfirm by remember { mutableStateOf(false) }
+    var savedSuccessfully by remember { mutableStateOf(false) }
     val value = amount.trim().toDoubleOrNull()
 
     DisposableEffect(Unit) {
@@ -101,97 +103,189 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
     }
 
     Surface(Modifier.fillMaxSize(), color = AdvBg) {
-        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen) }
-            Text("تسجيل سلفة عامل", color = AdvDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("السلفة تُسجل في كشف سلف العمال فقط، ولا تدخل في عهدة الموظف أو مصروفاته", color = Color.Gray, fontSize = 13.sp)
-            Spacer(Modifier.height(18.dp))
-            Card(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("اسم العامل", color = AdvDark, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                    Spacer(Modifier.height(10.dp))
-                    workers.forEach { name ->
-                        Card(
-                            Modifier.fillMaxWidth().padding(bottom = 8.dp).height(50.dp).clickable { worker = name },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = if (worker == name) Color(0xFFE7F0EB) else Color(0xFFF7F9F7)),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                        ) {
-                            Row(
-                                Modifier.fillMaxSize().padding(horizontal = 15.dp),
-                                verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.fillMaxSize().navigationBarsPadding().imePadding()
+                .verticalScroll(rememberScrollState()).padding(20.dp)
+        ) {
+            if (savedSuccessfully) {
+                Spacer(Modifier.height(70.dp))
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5EE))
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("✓", color = AdvGreen, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(12.dp))
+                        Text("تم تسجيل السلفة بنجاح", color = AdvDark, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text(selectedWorker.orEmpty(), color = AdvGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("${advMoney(value ?: 0.0)} جنيه", color = AdvDark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            onClick = onSaved,
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AdvGreen)
+                        ) { Text("تم", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            } else if (selectedWorker == null) {
+                TextButton(onClick = onBack) { Text("رجوع", color = AdvGreen) }
+                Text("سلفة عامل", color = AdvDark, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Text("اختار اسم العامل لتسجيل السلفة", color = Color.Gray, fontSize = 15.sp)
+                Spacer(Modifier.height(20.dp))
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("اسم العامل", color = AdvDark, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                        Spacer(Modifier.height(12.dp))
+                        workers.forEach { name ->
+                            Card(
+                                Modifier.fillMaxWidth().padding(bottom = 9.dp).height(58.dp)
+                                    .clickable {
+                                        selectedWorker = name
+                                        amount = ""
+                                        error = null
+                                    },
+                                shape = RoundedCornerShape(13.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F7F4)),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
-                                Text(if (worker == name) "●" else "○", color = AdvGreen, fontSize = 18.sp)
-                                Spacer(Modifier.width(11.dp))
-                                Text(name, color = AdvDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    Modifier.fillMaxSize().padding(horizontal = 17.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(name, color = AdvDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("‹", color = AdvGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TextButton(
+                                onClick = { newWorkerName = ""; showAddWorker = true },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                            ) {
+                                Text("+", color = AdvGreen, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.width(6.dp))
+                                Text("إضافة عامل جديد", color = AdvGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextButton(
-                            onClick = { newWorkerName = ""; showAddWorker = true },
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
-                        ) {
-                            Text("+", color = AdvGreen, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                            Spacer(Modifier.width(6.dp))
-                            Text("إضافة عامل جديد", color = AdvGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
+                }
+            } else {
+                TextButton(onClick = { selectedWorker = null; amount = ""; error = null }) {
+                    Text("رجوع لاختيار العامل", color = AdvGreen, fontSize = 15.sp)
+                }
+                Text("تسجيل سلفة", color = AdvDark, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(12.dp))
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        Text("العامل", color = Color.Gray, fontSize = 14.sp)
+                        Text(selectedWorker.orEmpty(), color = AdvDark, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(24.dp))
+                        Text("مبلغ السلفة بالجنيه", color = AdvDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(9.dp))
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = { input ->
+                                amount = normalizeAdvAmount(input)
+                                error = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("0") },
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontSize = 32.sp, fontWeight = FontWeight.ExtraBold,
+                                color = AdvDark, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
                     }
+                }
+                if (error != null) {
                     Spacer(Modifier.height(10.dp))
-                    Text("مبلغ السلفة بالجنيه", color = AdvDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = amount,
-                        onValueChange = { input ->
-                            amount = normalizeAdvAmount(input)
-                            error = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("اكتب المبلغ") },
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
-                            color = AdvDark, textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        ),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
+                    Text(error.orEmpty(), color = Color(0xFFB42318), fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = { showConfirm = true },
+                    enabled = !saving && value != null && value > 0,
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AdvGreen)
+                ) {
+                    Text("تأكيد تسجيل السلفة", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            if (error != null) Text(error.orEmpty(), color = Color.Red)
-            Button(
-                onClick = {
-                    if (worker.isBlank() || value == null || value <= 0) {
-                        error = "اختار العامل واكتب مبلغ صحيح."
-                    } else {
-                        saving = true
-                        val db = FirebaseFirestore.getInstance()
-                        val advance = hashMapOf<String, Any>(
-                            "workerName" to worker, "custodyHolder" to custodyHolder,
-                            "amount" to value, "createdBy" to createdBy,
-                            "monthKey" to advMonth(), "createdAt" to FieldValue.serverTimestamp(),
-                            "createdAtLocal" to Date(), "status" to "active", "cleared" to false
-                        )
-                        db.collection("worker_advances").document(UUID.randomUUID().toString()).set(advance)
-                            .addOnSuccessListener { saving = false; onSaved() }
-                            .addOnFailureListener { e ->
-                                saving = false
-                                error = "تعذر تسجيل السلفة [" +
-                                    ((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName) +
-                                    "]: " + (e.localizedMessage ?: "حاول مرة أخرى")
-                            }
-                    }
-                },
-                enabled = !saving && worker.isNotBlank() && value != null && value > 0,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AdvGold)
-            ) { Text(if (saving) "جارٍ التسجيل..." else "تسجيل السلفة", fontWeight = FontWeight.Bold) }
         }
+    }
+
+    if (showConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) showConfirm = false },
+            title = { Text("تأكيد السلفة", color = AdvDark, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    "تأكيد تسجيل سلفة بقيمة ${advMoney(value ?: 0.0)} جنيه للعامل ${selectedWorker.orEmpty()}؟",
+                    color = AdvDark, fontSize = 16.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !saving,
+                    onClick = {
+                        val workerName = selectedWorker.orEmpty()
+                        val amountValue = value
+                        if (workerName.isBlank() || amountValue == null || amountValue <= 0.0) {
+                            error = "اكتب مبلغ سلفة صحيح."
+                            showConfirm = false
+                        } else {
+                            saving = true
+                            val advance = hashMapOf<String, Any>(
+                                "workerName" to workerName, "custodyHolder" to custodyHolder,
+                                "amount" to amountValue, "createdBy" to createdBy,
+                                "monthKey" to advMonth(), "createdAt" to FieldValue.serverTimestamp(),
+                                "createdAtLocal" to Date(), "status" to "active", "cleared" to false
+                            )
+                            FirebaseFirestore.getInstance().collection("worker_advances")
+                                .document(UUID.randomUUID().toString()).set(advance)
+                                .addOnSuccessListener {
+                                    saving = false
+                                    showConfirm = false
+                                    savedSuccessfully = true
+                                    playSalamaSuccessSound()
+                                }
+                                .addOnFailureListener { e ->
+                                    saving = false
+                                    showConfirm = false
+                                    error = "تعذر تسجيل السلفة [" +
+                                        ((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName) +
+                                        "]: " + (e.localizedMessage ?: "حاول مرة أخرى")
+                                }
+                        }
+                    }
+                ) {
+                    Text(if (saving) "جارٍ التسجيل..." else "تأكيد", color = AdvGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirm = false }, enabled = !saving) {
+                    Text("مراجعة المبلغ", color = AdvGreen)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 
     if (showAddWorker) {
@@ -213,7 +307,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                     onClick = {
                         val name = newWorkerName.trim()
                         if (workers.any { it.equals(name, ignoreCase = true) }) {
-                            worker = workers.first { it.equals(name, ignoreCase = true) }
+                            selectedWorker = workers.first { it.equals(name, ignoreCase = true) }
                             showAddWorker = false
                         } else {
                             addingWorker = true
@@ -226,7 +320,7 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                             ))
                                 .addOnSuccessListener {
                                     workers = workers + name
-                                    worker = name
+                                    selectedWorker = name
                                     addingWorker = false
                                     showAddWorker = false
                                 }
