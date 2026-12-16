@@ -530,8 +530,9 @@ private fun SignedInScreen(
             PersonExpensesScreen(
                 person = selectedPerson.orEmpty(),
                 onSettle = { showSettlement = true },
-                onBack = { selectedPerson = null },
-                onSignOut = onSignOut
+                onBack = { selectedPerson = null; highlightedExpenseId = null },
+                onSignOut = onSignOut,
+                highlightExpenseId = highlightedExpenseId
             )
             return
         }
