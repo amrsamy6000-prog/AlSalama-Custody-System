@@ -348,23 +348,22 @@ private fun SignedInScreen(
     LaunchedEffect(account.code, notificationTarget?.documentId) {
         notificationTarget?.let { target ->
             if (target.eventType == "expense") {
-                highlightedExpenseId = target.documentId
-                val readPerson = when (target.employeeName) {
-                    "عمرو" -> "عمرو سامي"
-                    else -> target.employeeName
-                }
-                context.getSharedPreferences("alsalama_finance_unread", Context.MODE_PRIVATE)
-                    .edit()
-                    .putLong("last_read_$readPerson", System.currentTimeMillis())
-                    .apply()
-                // Opening an expense from its notification means this exact expense has now been seen.
+                val canonicalPerson = canonicalExpensePersonName(target.employeeName)
+                // The first route to display this expense (notification OR expense page) owns its
+                // one-time animation. Reopening an already-seen notification must not replay it.
                 val seenPrefs = context.getSharedPreferences(
-                    "seen_expenses_${target.employeeName}", Context.MODE_PRIVATE
+                    "seen_expenses_$canonicalPerson", Context.MODE_PRIVATE
                 )
                 val seenIds = seenPrefs.getStringSet("seen_ids", emptySet())?.toMutableSet()
                     ?: mutableSetOf()
+                val wasAlreadySeen = target.documentId in seenIds
+                highlightedExpenseId = if (wasAlreadySeen) null else target.documentId
                 seenIds.add(target.documentId)
                 seenPrefs.edit().putStringSet("seen_ids", seenIds).apply()
+                context.getSharedPreferences("alsalama_finance_unread", Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong("last_read_$canonicalPerson", System.currentTimeMillis())
+                    .apply()
                 selectedPerson = target.employeeName
                 professionalMode = true
                 openedSection = null
@@ -1141,6 +1140,12 @@ private fun expenseCategoryIcon(category: String): String = when (displayExpense
 }
 
 @Composable
+private fun canonicalExpensePersonName(name: String): String =
+    when (name) {
+        "عمرو" -> "عمرو سامي"
+        else -> name
+    }
+
 private fun ExpenseEntryCard(
     item: ExpenseRecord,
     isNew: Boolean,
@@ -1148,22 +1153,16 @@ private fun ExpenseEntryCard(
     isHighlighted: Boolean = false
 ) {
     val notificationPulse = remember(item.id) { Animatable(1f) }
-    var showNotificationHighlight by remember(item.id) { mutableStateOf(false) }
     LaunchedEffect(isHighlighted, isNew) {
-        if (isHighlighted) {
-            showNotificationHighlight = true
-            repeat(4) {
-                notificationPulse.animateTo(1.035f, tween(300))
-                notificationPulse.animateTo(1f, tween(300))
+        if (isHighlighted || isNew) {
+            // Keep a gentle pulse running for the first unread view only.
+            // Leaving the screen cancels this effect automatically.
+            while (true) {
+                notificationPulse.animateTo(1.022f, tween(650))
+                notificationPulse.animateTo(1f, tween(650))
             }
-            // The visual emphasis is temporary; it must not remain until the app is restarted.
-            showNotificationHighlight = false
         } else {
-            showNotificationHighlight = false
-            if (isNew) repeat(2) {
-                notificationPulse.animateTo(1.012f, tween(260))
-                notificationPulse.animateTo(1f, tween(260))
-            }
+            notificationPulse.snapTo(1f)
         }
     }
     var showFundingSource by remember(item.id) { mutableStateOf(false) }
@@ -1183,13 +1182,13 @@ private fun ExpenseEntryCard(
         shape = RoundedCornerShape(17.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                showNotificationHighlight -> Color(0xFFD8F0E0)
+                isHighlighted || isNew -> Color(0xFFEAF3FB)
                 isNew -> Color(0xFFF0F8F2)
                 else -> cardBackground
             }
         ),
         border = when {
-            showNotificationHighlight -> BorderStroke(2.dp, Color(0xFF258451))
+            isHighlighted || isNew -> BorderStroke(1.5.dp, Color(0xFF78A6CC))
             isNew -> BorderStroke(1.dp, Color(0xFF9BCBAA))
             else -> null
         },
@@ -1321,8 +1320,9 @@ private fun PersonExpensesScreen(
     highlightExpenseId: String? = null
 ) {
     val context = LocalContext.current
-    val seenPreferences = remember(person) {
-        context.getSharedPreferences("seen_expenses_$person", Context.MODE_PRIVATE)
+    val canonicalPerson = remember(person) { canonicalExpensePersonName(person) }
+    val seenPreferences = remember(canonicalPerson) {
+        context.getSharedPreferences("seen_expenses_$canonicalPerson", Context.MODE_PRIVATE)
     }
     var seenExpenseIds by remember(person) {
         mutableStateOf(seenPreferences.getStringSet("seen_ids", emptySet())?.toSet() ?: emptySet())
