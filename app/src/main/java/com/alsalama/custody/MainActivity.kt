@@ -398,6 +398,7 @@ private fun SignedInScreen(
             showFinancialActions -> { showFinancialActions = false; returnToFinancialActions = false }
             selectedPerson != null -> {
                 selectedPerson = null
+                highlightedExpenseId = null
             }
             openedSection != null -> openedSection = null
             professionalMode -> professionalMode = false
@@ -1146,13 +1147,19 @@ private fun ExpenseEntryCard(
     isHighlighted: Boolean = false
 ) {
     val notificationPulse = remember(item.id) { Animatable(1f) }
+    var showNotificationHighlight by remember(item.id) { mutableStateOf(false) }
     LaunchedEffect(isHighlighted, isNew) {
-        when {
-            isHighlighted -> repeat(4) {
+        if (showNotificationHighlight) {
+            showNotificationHighlight = true
+            repeat(4) {
                 notificationPulse.animateTo(1.035f, tween(300))
                 notificationPulse.animateTo(1f, tween(300))
             }
-            isNew -> repeat(2) {
+            // The visual emphasis is temporary; it must not remain until the app is restarted.
+            showNotificationHighlight = false
+        } else {
+            showNotificationHighlight = false
+            if (isNew) repeat(2) {
                 notificationPulse.animateTo(1.012f, tween(260))
                 notificationPulse.animateTo(1f, tween(260))
             }
@@ -1175,13 +1182,13 @@ private fun ExpenseEntryCard(
         shape = RoundedCornerShape(17.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                isHighlighted -> Color(0xFFD8F0E0)
+                showNotificationHighlight -> Color(0xFFD8F0E0)
                 isNew -> Color(0xFFF0F8F2)
                 else -> cardBackground
             }
         ),
         border = when {
-            isHighlighted -> BorderStroke(2.dp, Color(0xFF258451))
+            showNotificationHighlight -> BorderStroke(2.dp, Color(0xFF258451))
             isNew -> BorderStroke(1.dp, Color(0xFF9BCBAA))
             else -> null
         },
@@ -1529,7 +1536,9 @@ private fun PersonExpensesScreen(
                             val item = dayExpenses[index]
                             ExpenseEntryCard(
                                 item = item,
-                                isNew = item.id in newOnThisVisitExpenseIds,
+                                // A notification-opened expense is marked as new for this viewing session,
+                                // even though it is immediately persisted as seen to prevent repeat badges.
+                                isNew = item.id in newOnThisVisitExpenseIds || item.id == highlightExpenseId,
                                 isHistorical = false,
                                 isHighlighted = item.id == highlightExpenseId
                             )
