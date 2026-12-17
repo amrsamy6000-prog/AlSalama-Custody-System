@@ -75,6 +75,72 @@ async function createFirebaseCustomToken(serviceAccount, account) {
   return unsigned + "." + base64Url(signature);
 }
 
+
+const RESET_COLLECTIONS = ["expenses","custody_transactions","custody_periods","worker_advances","worker_advance_archives"];
+const RESET_CONFIRMATION = "تصفير بيانات مصنع السلامة";
+function decodeJwtPayload(token) {
+  const part = token.split(".")[1] || "";
+  const binary = atob(part.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - part.length % 4) % 4));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, c => c.charCodeAt(0))));
+}
+async function resetGoogleToken(sa) {
+  const now = Math.floor(Date.now()/1000);
+  const h = encodeJson({alg:"RS256",typ:"JWT",...(sa.private_key_id?{kid:sa.private_key_id}:{})});
+  const p = encodeJson({iss:sa.client_email,scope:"https://www.googleapis.com/auth/datastore",aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600});
+  const unsigned=h+"."+p;
+  const key=await crypto.subtle.importKey("pkcs8",pemToBytes(sa.private_key),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned));
+  const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:unsigned+"."+base64Url(sig)})});
+  if(!response.ok) throw new Error("google_auth_failed");
+  return (await response.json()).access_token;
+}
+function resetBase(projectId) { return "https://firestore.googleapis.com/v1/projects/"+projectId+"/databases/(default)/documents"; }
+async function resetFs(token,url,options={}) {
+  const r=await fetch(url,{...options,headers:{Authorization:"Bearer "+token,"content-type":"application/json",...(options.headers||{})}});
+  const raw=await r.text(); let data={}; try{data=raw?JSON.parse(raw):{};}catch{}
+  if(!r.ok){const e=new Error("firestore_"+r.status);e.status=r.status;e.data=data;throw e;} return data;
+}
+async function verifyResetAdmin(request,env,projectId) {
+  const auth=request.headers.get("Authorization")||"", idToken=auth.startsWith("Bearer ")?auth.slice(7):"";
+  if(!idToken) throw new Error("unauthorized");
+  const check=await fetch(resetBase(projectId)+"/expenses?pageSize=1",{headers:{Authorization:"Bearer "+idToken}});
+  if(!check.ok) throw new Error("unauthorized");
+  const c=decodeJwtPayload(idToken), now=Math.floor(Date.now()/1000);
+  if(c.aud!==projectId || c.iss!=="https://securetoken.google.com/"+projectId ||
+    !c.sub || Number(c.exp||0)<=now || c.app_access!==true ||
+    c.employee_name!=="عمرو سامي" || c.sub!==env.RESET_ADMIN_UID) throw new Error("forbidden");
+  return {uid:c.sub};
+}
+async function listResetDocs(projectId,token,collection) {
+  const docs=[]; let page="";
+  do {
+    const u=new URL(resetBase(projectId)+"/"+collection);u.searchParams.set("pageSize","200");if(page)u.searchParams.set("pageToken",page);
+    const d=await resetFs(token,u.toString());docs.push(...(d.documents||[]));page=d.nextPageToken||"";
+  } while(page);
+  return docs;
+}
+async function getResetCounts(projectId,token) {
+  const result={};for(const c of RESET_COLLECTIONS)result[c]=(await listResetDocs(projectId,token,c)).length;return result;
+}
+async function createResetDoc(projectId,token,collection,id,fields) {
+  return resetFs(token,resetBase(projectId)+"/"+collection+"/"+id+"?currentDocument.exists=false",{method:"PATCH",body:JSON.stringify({fields})});
+}
+async function auditReset(projectId,token,admin,status,counts,detail) {
+  const fields={actorUid:{stringValue:admin.uid},actorName:{stringValue:"عمرو سامي"},action:{stringValue:"full_reset"},status:{stringValue:status},createdAt:{timestampValue:new Date().toISOString()},detail:{stringValue:String(detail||"").slice(0,500)},counts:{mapValue:{fields:Object.fromEntries(Object.entries(counts||{}).map(([k,v])=>[k,{integerValue:String(v)}]))}}};
+  await createResetDoc(projectId,token,"_admin_reset_audit",crypto.randomUUID(),fields);
+}
+async function deleteResetDocs(projectId,token,collection) {
+  let total=0;
+  while(true) {
+    const u=new URL(resetBase(projectId)+"/"+collection);u.searchParams.set("pageSize","200");
+    const page=await resetFs(token,u.toString()), docs=page.documents||[];
+    if(!docs.length)break;
+    await resetFs(token,resetBase(projectId)+":batchWrite",{method:"POST",body:JSON.stringify({writes:docs.map(d=>({delete:d.name}))})});
+    total+=docs.length;
+  }
+  return total;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -137,6 +203,54 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
       return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
+
+
+    if (url.pathname === "/admin-reset/preview" && request.method === "POST") {
+      try {
+        const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON||"{}"), projectId=sa.project_id;
+        if(!projectId||!env.RESET_ADMIN_UID)return json({error:"server_configuration_error"},500);
+        const admin=await verifyResetAdmin(request,env,projectId), token=await resetGoogleToken(sa);
+        const counts=await getResetCounts(projectId,token), challengeId=crypto.randomUUID(), expiresAt=Date.now()+300000;
+        await createResetDoc(projectId,token,"_admin_reset_challenges",challengeId,{
+          uid:{stringValue:admin.uid},createdAt:{timestampValue:new Date().toISOString()},
+          expiresAt:{integerValue:String(expiresAt)},used:{booleanValue:false},
+          counts:{mapValue:{fields:Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,{integerValue:String(v)}]))}}
+        });
+        return json({ok:true,challengeId,expiresAt,counts,confirmation:RESET_CONFIRMATION});
+      } catch(e) {
+        console.error({event:"admin_reset_preview_failed",reason:e.message||"unknown"});
+        const s=e.message==="unauthorized"?401:e.message==="forbidden"?403:e.status===409?409:500;
+        return json({error:s===500?"preview_failed":e.message},s);
+      }
+    }
+
+    if (url.pathname === "/admin-reset/execute" && request.method === "POST") {
+      let projectId="",token="",admin=null,lock=false,counts={};
+      try {
+        const body=await request.json(), challengeId=typeof body?.challengeId==="string"?body.challengeId:"";
+        if(!/^[a-f0-9-]{36}$/i.test(challengeId)||body?.confirmation!==RESET_CONFIRMATION)return json({error:"invalid_confirmation"},400);
+        const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON||"{}");projectId=sa.project_id;
+        if(!projectId||!env.RESET_ADMIN_UID)return json({error:"server_configuration_error"},500);
+        admin=await verifyResetAdmin(request,env,projectId);token=await resetGoogleToken(sa);
+        const challengeUrl=resetBase(projectId)+"/_admin_reset_challenges/"+challengeId;
+        const challenge=await resetFs(token,challengeUrl), f=challenge.fields||{};
+        if(f.uid?.stringValue!==admin.uid||f.used?.booleanValue===true||Number(f.expiresAt?.integerValue||0)<Date.now())return json({error:"challenge_expired_or_used"},409);
+        await resetFs(token,challengeUrl+"?updateMask.fieldPaths=used&currentDocument.updateTime="+encodeURIComponent(challenge.updateTime),{method:"PATCH",body:JSON.stringify({fields:{used:{booleanValue:true}}})});
+        await createResetDoc(projectId,token,"_admin_reset_locks","active",{active:{booleanValue:true},startedAt:{timestampValue:new Date().toISOString()},actorUid:{stringValue:admin.uid}});
+        lock=true;
+        counts=await getResetCounts(projectId,token);
+        const deleted={};for(const c of RESET_COLLECTIONS)deleted[c]=await deleteResetDocs(projectId,token,c);
+        await auditReset(projectId,token,admin,"success",deleted,"Selected financial records deleted; employee/master data and device tokens preserved.");
+        await resetFs(token,resetBase(projectId)+"/_admin_reset_locks/active",{method:"DELETE"});lock=false;
+        return json({ok:true,deleted});
+      } catch(e) {
+        console.error({event:"admin_reset_execute_failed",reason:e.message||"unknown"});
+        if(projectId&&token&&admin){try{await auditReset(projectId,token,admin,"failed",counts,e.message||"unknown");}catch{}}
+        if(lock&&projectId&&token){try{await resetFs(token,resetBase(projectId)+"/_admin_reset_locks/active",{method:"DELETE"});}catch{}}
+        const s=e.message==="unauthorized"?401:e.message==="forbidden"?403:e.status===409?409:500;
+        return json({error:s===500?"reset_failed":e.message},s);
+      }
+    }
 
     // Send a push notification after the app confirms that an event was saved.
     // The Firebase ID token is validated by Firestore itself before it is trusted.
