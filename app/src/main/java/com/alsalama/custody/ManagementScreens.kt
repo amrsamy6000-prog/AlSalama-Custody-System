@@ -492,7 +492,7 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
             // The batch is visible locally at once and remains queued across app restarts.
             saving = false
             settlementCompleted = true
-            message = "تم حفظ التصفية على الجهاز – بانتظار المزامنة."
+            message = "التصفية اتحفظت على الموبايل، وهتتبعت أول ما النت يرجع."
             showSuccessDialog = true
             playSalamaSuccessSound()
         }
