@@ -177,14 +177,17 @@ internal fun WorkerAdvanceEntryScreen(custodyHolder: String, createdBy: String, 
                             "monthKey" to advMonth(), "createdAt" to FieldValue.serverTimestamp(),
                             "createdAtLocal" to Date(), "status" to "active", "cleared" to false
                         )
-                        db.collection("worker_advances").document(UUID.randomUUID().toString()).set(advance)
-                            .addOnSuccessListener { saving = false; onSaved() }
+                        val advanceId = UUID.randomUUID().toString()
+                        db.collection("worker_advances").document(advanceId).set(advance)
+                            .addOnSuccessListener { /* Server sync completed. */ }
                             .addOnFailureListener { e ->
-                                saving = false
-                                error = "تعذر تسجيل السلفة [" +
+                                error = "تعذر مزامنة السلفة [" +
                                     ((e as? FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName) +
-                                    "]: " + (e.localizedMessage ?: "حاول مرة أخرى")
+                                    "]: " + (e.localizedMessage ?: "راجع الصلاحيات")
                             }
+                        // Local Firestore cache accepts and queues the write immediately.
+                        saving = false
+                        onSaved()
                     }
                 },
                 enabled = !saving && worker.isNotBlank() && value != null && value > 0,
