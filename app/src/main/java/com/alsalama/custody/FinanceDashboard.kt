@@ -449,6 +449,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
     var showAmountDialog by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
+    var syncConfirmed by remember { mutableStateOf(false) }
     val amountValue = amount.trim().replace(',', '.').toDoubleOrNull()
     val amountFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -478,6 +479,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                         amount = ""
                         message = null
                         success = false
+                        syncConfirmed = false
                         showAmountDialog = true
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -518,7 +520,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                         Spacer(Modifier.height(16.dp))
                         Text("تمام", color = Color(0xFF16834A), fontSize = 38.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(7.dp))
-                        Text("تم التمويل بنجاح", color = FinanceDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Text(if (syncConfirmed) "تمت المزامنة بنجاح" else "محفوظ على الجهاز – بانتظار المزامنة", color = FinanceDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(8.dp))
                         Text("تم تسجيل مبلغ ${financeMoney(amount.trim().replace(',', '.').toDoubleOrNull() ?: 0.0)} جنيه في عهدة $selectedPerson", color = FinanceMuted, fontSize = 14.sp, textAlign = TextAlign.Center)
                     } else {
@@ -565,7 +567,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
             },
             confirmButton = {
                 if (success) {
-                    TextButton(onClick = { showAmountDialog = false; amount = ""; message = null; success = false }) {
+                    TextButton(onClick = { showAmountDialog = false; amount = ""; message = null; success = false; syncConfirmed = false }) {
                         Text("تمام", color = FinanceGreen, fontWeight = FontWeight.Bold)
                     }
                 } else {
@@ -587,19 +589,22 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                                     "status" to "active"
                                 )
                                 val movementId = UUID.randomUUID().toString()
+                                // Firestore writes are queued in its persistent local cache immediately.
+                                // Show local acceptance now; send push only after the server confirms sync.
                                 FirebaseFirestore.getInstance().collection("custody_transactions")
                                     .document(movementId).set(movement)
                                     .addOnSuccessListener {
+                                        syncConfirmed = true
                                         SalamaPush.notifyEvent("funding", movementId)
-                                        saving = false
-                                        success = true
-                                        message = "تم تمويل عهدة $selectedPerson بمبلغ ${financeMoney(value)} جنيه بنجاح."
-                                        playSalamaSuccessSound()
                                     }
                                     .addOnFailureListener { error ->
-                                        saving = false
-                                        message = "تعذر تأكيد التمويل: " + (error.localizedMessage ?: "راجع الاتصال")
+                                        syncConfirmed = false
+                                        message = "تعذر مزامنة التمويل مع السيرفر: " + (error.localizedMessage ?: "راجع الصلاحيات والاتصال")
                                     }
+                                saving = false
+                                success = true
+                                message = "تم حفظ التمويل على الجهاز، وسيتم إرساله تلقائيًا عند عودة الإنترنت."
+                                playSalamaSuccessSound()
                             }
                         },
                         enabled = !saving && amountValue != null && amountValue > 0.0,
