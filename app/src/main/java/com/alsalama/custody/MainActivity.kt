@@ -341,7 +341,8 @@ private fun SignedInScreen(
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
-    val isResetAdmin = account.displayName == "عمرو سامي" && FirebaseAuth.getInstance().currentUser?.uid == "Y58PeoAQJ6XGfkd6lM0nqAnVPJt2"
+    // UI visibility is name-gated; the Cloudflare Worker independently verifies the trusted Firebase UID before any reset operation.
+    val isResetAdmin = account.displayName == "عمرو سامي"
     val isAdminManager = account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")
     // Every employee except Sami, Amr, and Abdullah uses the simple expense-entry / personal-finance flow.
     val isRegularEmployee = !isFinance && !isAdminManager
