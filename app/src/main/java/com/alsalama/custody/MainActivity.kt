@@ -336,13 +336,10 @@ private fun SignedInScreen(
     var showNotifications by remember(account.code) { mutableStateOf(false) }
     var showWorkerAdvances by remember(account.code) { mutableStateOf(false) }
     var showQuickAdvance by remember(account.code) { mutableStateOf(false) }
-    var showAdminReset by remember(account.code) { mutableStateOf(false) }
     var returnToFinancialActions by remember(account.code) { mutableStateOf(false) }
     var returnToAdminTools by remember(account.code) { mutableStateOf(false) }
 
     val isFinance = account.displayName == "سامي هنداوي"
-    // UI visibility is name-gated; the Cloudflare Worker independently verifies the trusted Firebase UID before any reset operation.
-    val isResetAdmin = account.displayName == "عمرو سامي"
     val isAdminManager = account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")
     // Every employee except Sami, Amr, and Abdullah uses the simple expense-entry / personal-finance flow.
     val isRegularEmployee = !isFinance && !isAdminManager
@@ -382,10 +379,9 @@ private fun SignedInScreen(
 
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
-        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showQuickAdvance || showAdminReset || professionalMode
+        enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showQuickAdvance || professionalMode
     ) {
         when {
-            showAdminReset -> showAdminReset = false
             showQuickAdvance -> showQuickAdvance = false
             showWorkerAdvances -> { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true }
             showSettlement -> showSettlement = false
@@ -409,10 +405,6 @@ private fun SignedInScreen(
         }
     }
 
-    if (showAdminReset && isResetAdmin) {
-        AdminResetScreen(onBack = { showAdminReset = false })
-        return
-    }
     if (showQuickAdvance) {
         WorkerAdvanceEntryScreen(custodyHolder = account.displayName, createdBy = account.displayName, onBack = { showQuickAdvance = false }, onSaved = { showQuickAdvance = false })
         return
@@ -459,7 +451,6 @@ private fun SignedInScreen(
                             onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
                             onSignOut = onSignOut,
                             headerName = account.displayName,
-                            onOpenAdminReset = { if (isResetAdmin) showAdminReset = true }
                         )
                     }
                 } else {
