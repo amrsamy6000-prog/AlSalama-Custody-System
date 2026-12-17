@@ -1168,8 +1168,8 @@ private fun ExpenseEntryCard(
             // Keep a gentle pulse running for the first unread view only.
             // Leaving the screen cancels this effect automatically.
             while (true) {
-                notificationPulse.animateTo(1.022f, tween(650))
-                notificationPulse.animateTo(1f, tween(650))
+                notificationPulse.animateTo(1.008f, tween(1_050))
+                notificationPulse.animateTo(1f, tween(1_050))
             }
         } else {
             notificationPulse.snapTo(1f)
@@ -1192,13 +1192,13 @@ private fun ExpenseEntryCard(
         shape = RoundedCornerShape(17.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                isHighlighted || isNew -> Color(0xFFEAF3FB)
+                isHighlighted || isNew -> Color(0xFFE8EEF3)
                 isNew -> Color(0xFFF0F8F2)
                 else -> cardBackground
             }
         ),
         border = when {
-            isHighlighted || isNew -> BorderStroke(1.5.dp, Color(0xFF78A6CC))
+            isHighlighted || isNew -> BorderStroke(1.dp, Color(0xFFAABBCB))
             isNew -> BorderStroke(1.dp, Color(0xFF9BCBAA))
             else -> null
         },
@@ -1505,9 +1505,6 @@ private fun PersonExpensesScreen(
                         expenses = if (movementsLoaded) formatExpenseAmount(totalPersonExpenses) else "—",
                         remaining = if (movementsLoaded) formatExpenseAmount(remainingCustody) else "—"
                     )
-                    TextButton(onClick = { showClosedPeriods = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("العهد المغلقة والسجل السابق", color = SalamaGreen, fontWeight = FontWeight.Bold)
-                    }
                 }
                 if (loading) {
                     item(key = "loading") {
@@ -1555,8 +1552,13 @@ private fun PersonExpensesScreen(
                             )
                         }
                     }
-                    item(key = "all_days_end") {
-                        Text("تم عرض جميع مصروفات العهدة الحالية", Modifier.fillMaxWidth().padding(vertical = 10.dp), color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
+                item(key = "closed_periods_footer") {
+                    TextButton(
+                        onClick = { showClosedPeriods = true },
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp)
+                    ) {
+                        Text("العهد المغلقة والسجل السابق", color = SalamaGreen, fontWeight = FontWeight.Bold)
                     }
                 }
             }
