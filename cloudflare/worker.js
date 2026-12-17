@@ -208,11 +208,17 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
 
 
     if (url.pathname === "/admin-reset/preview" && request.method === "POST") {
+      let stage="configuration";
       try {
         const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON||"{}"), projectId=sa.project_id;
         if(!projectId||!env.RESET_ADMIN_UID)return json({error:"server_configuration_error"},500);
-        const admin=await verifyResetAdmin(request,env,projectId), token=await resetGoogleToken(sa);
+        stage="verify_admin";
+        const admin=await verifyResetAdmin(request,env,projectId);
+        stage="google_service_account_auth";
+        const token=await resetGoogleToken(sa);
+        stage="read_financial_collections";
         const counts=await getResetCounts(projectId,token), challengeId=crypto.randomUUID(), expiresAt=Date.now()+300000;
+        stage="save_preview_challenge";
         await createResetDoc(projectId,token,"_admin_reset_challenges",challengeId,{
           uid:{stringValue:admin.uid},createdAt:{timestampValue:new Date().toISOString()},
           expiresAt:{integerValue:String(expiresAt)},used:{booleanValue:false},
@@ -220,9 +226,9 @@ form.addEventListener('submit',async e=>{e.preventDefault();const value=code.val
         });
         return json({ok:true,challengeId,expiresAt,counts,confirmation:RESET_CONFIRMATION});
       } catch(e) {
-        console.error({event:"admin_reset_preview_failed",reason:e.message||"unknown"});
+        console.error({event:"admin_reset_preview_failed",stage,reason:e.message||"unknown",upstreamStatus:e.status||null,upstreamCode:e.data?.error?.status||e.data?.error?.code||null});
         const s=e.message==="unauthorized"?401:e.message==="forbidden"?403:e.status===409?409:500;
-        return json({error:s===500?"preview_failed":e.message},s);
+        return json({error:s===500?"preview_failed":e.message,stage},s);
       }
     }
 
