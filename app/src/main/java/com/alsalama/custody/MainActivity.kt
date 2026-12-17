@@ -594,8 +594,7 @@ private fun SignedInScreen(
                 onOpenStatistics = { showStatistics = true },
                 onOpenReview = { openedSection = "مصروفات تحتاج مراجعة" },
                 onSignOut = onSignOut,
-                headerName = account.displayName,
-                onOpenAdminReset = { if (isResetAdmin) showAdminReset = true }
+                headerName = account.displayName
             )
         } else {
             PersonExpensesScreen(
