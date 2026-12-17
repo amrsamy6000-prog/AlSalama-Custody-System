@@ -135,7 +135,9 @@ async function deleteResetDocs(projectId,token,collection) {
     const u=new URL(resetBase(projectId)+"/"+collection);u.searchParams.set("pageSize","200");
     const page=await resetFs(token,u.toString()), docs=page.documents||[];
     if(!docs.length)break;
-    await resetFs(token,resetBase(projectId)+":batchWrite",{method:"POST",body:JSON.stringify({writes:docs.map(d=>({delete:d.name}))})});
+    const batchResult=await resetFs(token,resetBase(projectId)+":batchWrite",{method:"POST",body:JSON.stringify({writes:docs.map(d=>({delete:d.name}))})});
+    const failed=(batchResult.status||[]).filter(s=>s.code && s.code!==0);
+    if(failed.length) throw new Error("batch_delete_partial_failure");
     total+=docs.length;
   }
   return total;
