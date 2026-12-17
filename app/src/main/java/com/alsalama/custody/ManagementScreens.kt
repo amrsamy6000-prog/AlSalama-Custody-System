@@ -485,15 +485,16 @@ internal fun CustodySettlementScreen(employee: String, createdBy: String, onBack
             batch.commit()
                 .addOnSuccessListener {
                     SalamaPush.notifyEvent("settlement", periodId)
-                    saving = false
-                    settlementCompleted = true
-                    message = null
-                    showSuccessDialog = true
-                    playSalamaSuccessSound()
+                    message = "تمت مزامنة التصفية مع السيرفر."
                 }.addOnFailureListener { ex ->
-                    saving = false
-                    message = "تعذر تسجيل التصفية: " + (ex.localizedMessage ?: "راجع الاتصال")
+                    message = "تعذر مزامنة التصفية مع السيرفر: " + (ex.localizedMessage ?: "راجع الصلاحيات")
                 }
+            // The batch is visible locally at once and remains queued across app restarts.
+            saving = false
+            settlementCompleted = true
+            message = "تم حفظ التصفية على الجهاز – بانتظار المزامنة."
+            showSuccessDialog = true
+            playSalamaSuccessSound()
         }
     }
 
