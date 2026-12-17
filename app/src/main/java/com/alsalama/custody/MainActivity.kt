@@ -191,14 +191,15 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 731)
         }
-        SalamaPush.registerCurrentDevice()
-        // Sign in silently before allowing any cloud data screen to open.
-        ensureFirebaseSession()
-        // Keep Firestore's persistent on-device cache enabled for offline reads and queued writes.
+        // Configure Firestore persistence before any component obtains the Firestore instance.
         FirebaseFirestore.getInstance().firestoreSettings =
             FirebaseFirestoreSettings.Builder()
                 .setPersistenceEnabled(true)
                 .build()
+        SalamaPush.registerCurrentDevice()
+        // A previously authenticated Firebase user remains available offline.
+        // First-time employee-code verification still requires internet.
+        ensureFirebaseSession()
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
