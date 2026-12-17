@@ -95,7 +95,8 @@ internal fun FinanceDashboardScreen(
     onOpenStatistics: () -> Unit = {},
     onOpenReview: () -> Unit = {},
     onSignOut: () -> Unit,
-    headerName: String = "سامي"
+    headerName: String = "سامي",
+    onOpenAdminReset: () -> Unit = {}
 ) {
     var expenses by remember { mutableStateOf<List<FinanceExpense>>(emptyList()) }
     var movements by remember { mutableStateOf<List<CustodyMovement>>(emptyList()) }
@@ -308,6 +309,23 @@ internal fun FinanceDashboardScreen(
                 }
     
     
+            }
+
+            if (headerName == "عمرو سامي") {
+                Card(
+                    Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = onOpenAdminReset),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF0E8))
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("⚠", color = Color(0xFFB54708), fontSize = 25.sp)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text("تصفير بيانات النظام", color = Color(0xFF8A2C0D), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("أداة إدارية لعمرو سامي فقط", color = Color(0xFF9A5A43), fontSize = 12.sp)
+                        }
+                        Text("‹", color = Color(0xFFB54708), fontSize = 26.sp)
+                    }
+                }
             }
 
             Spacer(Modifier.height(17.dp))
