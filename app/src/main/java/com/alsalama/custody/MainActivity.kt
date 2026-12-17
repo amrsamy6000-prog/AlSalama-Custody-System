@@ -1472,18 +1472,9 @@ private fun PersonExpensesScreen(
                 }
             }
 
+            // Keep the normal page opening position at the top, even when opened from a push notification.
+            // The new expense can still be highlighted below without auto-scrolling to it.
             val expenseListState = androidx.compose.foundation.lazy.rememberLazyListState()
-            LaunchedEffect(highlightExpenseId, activeExpenses) {
-                val target = highlightExpenseId ?: return@LaunchedEffect
-                var itemIndex = 1
-                var targetIndex: Int? = null
-                for ((_, dayItems) in expenseDays) {
-                    val position = dayItems.indexOfFirst { it.id == target }
-                    if (position >= 0) { targetIndex = itemIndex + 1 + position; break }
-                    itemIndex += 1 + dayItems.size
-                }
-                targetIndex?.let { expenseListState.animateScrollToItem(it) }
-            }
             androidx.compose.foundation.lazy.LazyColumn(
                 state = expenseListState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
