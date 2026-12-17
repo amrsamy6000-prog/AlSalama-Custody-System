@@ -520,7 +520,7 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
                         Spacer(Modifier.height(16.dp))
                         Text("تمام", color = Color(0xFF16834A), fontSize = 38.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(7.dp))
-                        Text(if (syncConfirmed) "تمت المزامنة بنجاح" else "محفوظ على الجهاز – بانتظار المزامنة", color = FinanceDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Text(if (syncConfirmed) "تمت المزامنة بنجاح" else "اتحفظ على الموبايل، وهيتبعت أول ما النت يرجع", color = FinanceDark, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(8.dp))
                         Text("تم تسجيل مبلغ ${financeMoney(amount.trim().replace(',', '.').toDoubleOrNull() ?: 0.0)} جنيه في عهدة $selectedPerson", color = FinanceMuted, fontSize = 14.sp, textAlign = TextAlign.Center)
                     } else {
