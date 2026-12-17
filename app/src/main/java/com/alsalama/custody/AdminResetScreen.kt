@@ -89,7 +89,7 @@ internal fun AdminResetScreen(onBack: () -> Unit) {
                     Text("⚠", color = Color(0xFFB54708), fontSize = 38.sp)
                     Text("تصفير جميع البيانات المالية", color = Color(0xFF8A2C0D), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
-                    Text("سيتم حذف سجلات المصروفات والعهد والتسويات والسلف وأرشيف السلف فقط. لن يتم حذف حسابات الدخول أو الموظفين أو أسماء العمال أو توكنات الإشعارات.", color = Color(0xFF6F4030), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 22.sp)
+                    Text("سيتم حذف سجلات المصروفات والعهد والتسويات والسلف وأرشيف السلف فقط. لن يتم حذف حسابات الدخول أو الموظفين أو أسماء العمال أو توكنات الإشعارات.", color = Color(0xFF6F4030), fontSize = 14.sp, textAlign = TextAlign.Center)
                 }
             }
             Spacer(Modifier.height(18.dp))
