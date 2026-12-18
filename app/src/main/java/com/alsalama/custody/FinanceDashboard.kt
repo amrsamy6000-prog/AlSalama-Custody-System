@@ -2,6 +2,7 @@ package com.alsalama.custody
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -639,9 +642,9 @@ internal fun FundingEntryScreen(createdBy: String, onBack: () -> Unit) {
 }
 
 private data class ExpenseCategoryTotal(val name: String, val icon: String, val amount: Double)
-private data class StatisticsExpenseRow(val category: String, val amount: Double, val description: String, val employeeName: String, val date: Date?)
+private data class StatisticsExpenseRow(val id: String, val category: String, val amount: Double, val description: String, val employeeName: String, val date: Date?)
 private data class StatisticsVehicle(val name: String, val icon: String)
-private val StatisticsVehicles = listOf(StatisticsVehicle("الفيرنا", "🚙"), StatisticsVehicle("الشاهين", "🚘"), StatisticsVehicle("الجامبو", "🚚"))
+private val StatisticsVehicles = listOf(StatisticsVehicle("الفيرنا", "🚙"), StatisticsVehicle("الجامبو", "🚚"), StatisticsVehicle("الشاهين", "🚘"))
 private val DetailedStatisticsCategories = setOf("وقود", "مأكولات ومشروبات", "مواصلات وانتقالات", "صيانة سيارات", "كارتات ورسوم عبور")
 
 private fun statisticsNormalize(value: String): String = value.trim().lowercase(Locale.ROOT)
@@ -769,7 +772,7 @@ private fun statisticsMonthLabel(year: Int, month: Int): String {
 }
 
 @Composable
-internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
+internal fun ExpenseStatisticsScreen(onBack: () -> Unit, allowEditOtherExpenses: Boolean = false) {
     var expenseRows by remember { mutableStateOf<List<StatisticsExpenseRow>>(emptyList()) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -779,6 +782,12 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
     var selectedMonth by remember { mutableStateOf(cairoCalendar.get(java.util.Calendar.MONTH) + 1) }
     var showMonthPicker by remember { mutableStateOf(false) }
     var yearInput by remember { mutableStateOf(selectedYear.toString()) }
+    var editingOtherExpense by remember { mutableStateOf<StatisticsExpenseRow?>(null) }
+    var selectedOtherCategory by remember { mutableStateOf("أخرى") }
+    var otherCategoryMenuExpanded by remember { mutableStateOf(false) }
+    var savingOtherCategory by remember { mutableStateOf(false) }
+    var otherCategoryMessage by remember { mutableStateOf<String?>(null) }
+    val editableExpenseCategories = listOf("مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات", "مستلزمات إنتاج", "خامات", "كارتات ورسوم عبور", "نقل وشحن", "أخرى")
 
     // Keep the current month and year synchronized when the calendar rolls over.
     LaunchedEffect(Unit) {
@@ -812,6 +821,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                         val detectedCategory = classifyExpense(description).category
                         val category = if (detectedCategory in DetailedStatisticsCategories) detectedCategory else storedCategory.ifBlank { detectedCategory }
                         StatisticsExpenseRow(
+                            id = doc.id,
                             category = category,
                             amount = (doc.get("amount") as? Number)?.toDouble() ?: 0.0,
                             description = description,
@@ -842,7 +852,19 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
         val selectedCategoryRows = monthRows.filter {
             statisticsCategoryName(it.category) == selectedCategory
         }
-        ExpenseCategoryDetailsScreen(selectedCategory!!, selectedCategoryRows, selectedYear, selectedMonth) { selectedCategory = null }
+        ExpenseCategoryDetailsScreen(
+            category = selectedCategory!!,
+            rows = selectedCategoryRows,
+            selectedYear = selectedYear,
+            selectedMonth = selectedMonth,
+            allowEditOtherExpenses = allowEditOtherExpenses,
+            onEditOtherExpense = { row ->
+                editingOtherExpense = row
+                selectedOtherCategory = statisticsCategoryName(row.category).takeIf { it in editableExpenseCategories } ?: "أخرى"
+                otherCategoryMessage = null
+            },
+            onBack = { selectedCategory = null }
+        )
     } else {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F6F4)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -988,6 +1010,70 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
             containerColor = Color.White
         )
     }
+
+    if (editingOtherExpense != null) {
+        val expenseToEdit = editingOtherExpense!!
+        AlertDialog(
+            onDismissRequest = { if (!savingOtherCategory) editingOtherExpense = null },
+            title = { Text("تعديل تصنيف المصروف", color = FinanceDark, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column {
+                    Text(expenseToEdit.description, color = FinanceDark, fontSize = 14.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Box {
+                        Button(
+                            onClick = { otherCategoryMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = FinanceGreen)
+                        ) { Text("التصنيف: $selectedOtherCategory") }
+                        DropdownMenu(
+                            expanded = otherCategoryMenuExpanded,
+                            onDismissRequest = { otherCategoryMenuExpanded = false }
+                        ) {
+                            editableExpenseCategories.forEach { target ->
+                                DropdownMenuItem(
+                                    text = { Text(target) },
+                                    onClick = {
+                                        selectedOtherCategory = target
+                                        otherCategoryMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (otherCategoryMessage != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(otherCategoryMessage.orEmpty(), color = Color(0xFFB45309), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingOtherCategory && selectedOtherCategory in editableExpenseCategories,
+                    onClick = {
+                        savingOtherCategory = true
+                        FirebaseFirestore.getInstance().collection("expenses").document(expenseToEdit.id)
+                            .update("category", selectedOtherCategory)
+                            .addOnSuccessListener {
+                                savingOtherCategory = false
+                                editingOtherExpense = null
+                                otherCategoryMessage = null
+                            }
+                            .addOnFailureListener { failure ->
+                                savingOtherCategory = false
+                                otherCategoryMessage = "تعذر تعديل التصنيف: " + (failure.localizedMessage ?: "راجع صلاحيات Firestore")
+                            }
+                    }
+                ) { Text(if (savingOtherCategory) "جارٍ الحفظ..." else "حفظ التصنيف", color = FinanceGreen) }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!savingOtherCategory) editingOtherExpense = null }) {
+                    Text("إلغاء", color = FinanceMuted)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
 }
 
 @Composable
@@ -996,6 +1082,8 @@ private fun ExpenseCategoryDetailsScreen(
     rows: List<StatisticsExpenseRow>,
     selectedYear: Int,
     selectedMonth: Int,
+    allowEditOtherExpenses: Boolean,
+    onEditOtherExpense: (StatisticsExpenseRow) -> Unit,
     onBack: () -> Unit
 ) {
     val total = rows.sumOf { it.amount }
@@ -1036,7 +1124,10 @@ private fun ExpenseCategoryDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(vehicle.icon, fontSize = 25.sp)
+                                    Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                                 Text("${statisticsMoney(vehicleAmount)} جنيه", color = FinanceGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
@@ -1070,29 +1161,54 @@ private fun ExpenseCategoryDetailsScreen(
                         }
                 }
                 else -> {
-                    rows.groupBy { it.description.trim().ifBlank { "تفاصيل غير محددة" } }
-                        .map { (subcategory, items) -> subcategory to items.sortedByDescending { it.date?.time ?: 0L } }
-                        .sortedByDescending { entry -> entry.second.sumOf { it.amount } }
-                        .forEach { (subcategory, items) ->
+                    if (category == "أخرى" && allowEditOtherExpenses) {
+                        rows.sortedByDescending { it.date?.time ?: 0L }.forEach { row ->
                             Card(
-                                Modifier.fillMaxWidth().padding(bottom = 9.dp),
+                                Modifier.fillMaxWidth().padding(bottom = 9.dp).combinedClickable(
+                                    onClick = {},
+                                    onDoubleClick = { onEditOtherExpense(row) }
+                                ),
                                 shape = RoundedCornerShape(13.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White)
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(subcategory, Modifier.weight(1f), color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text(row.description.trim().ifBlank { "مصروف بدون وصف" }, Modifier.weight(1f), color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                         Text(
-                                            "${statisticsMoney(items.sumOf { it.amount })} جنيه",
+                                            "${statisticsMoney(row.amount)} جنيه",
                                             color = FinanceGreen,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
-
+                                    Text("اضغط مرتين لتعديل التصنيف", color = FinanceMuted, fontSize = 10.sp)
                                 }
                             }
                         }
+                    } else {
+                        rows.groupBy { it.description.trim().ifBlank { "تفاصيل غير محددة" } }
+                            .map { (subcategory, items) -> subcategory to items.sortedByDescending { it.date?.time ?: 0L } }
+                            .sortedByDescending { entry -> entry.second.sumOf { it.amount } }
+                            .forEach { (subcategory, items) ->
+                                Card(
+                                    Modifier.fillMaxWidth().padding(bottom = 9.dp),
+                                    shape = RoundedCornerShape(13.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(subcategory, Modifier.weight(1f), color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text(
+                                                "${statisticsMoney(items.sumOf { it.amount })} جنيه",
+                                                color = FinanceGreen,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                    }
                 }
             }
             if (rows.isEmpty()) Text("لا توجد مصروفات لهذا التصنيف خلال الشهر.", color = FinanceMuted, fontSize = 13.sp)
