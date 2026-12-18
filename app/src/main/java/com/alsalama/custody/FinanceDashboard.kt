@@ -1037,7 +1037,7 @@ private fun ExpenseCategoryDetailsScreen(
                                             Text("${statisticsMoney(vehicleRows.sumOf { it.amount })} جنيه", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    if (category != "وقود") {
+                                    if (category == "صيانة سيارات") {
                                         vehicleRows.forEach { expense ->
                                             Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -1065,7 +1065,7 @@ private fun ExpenseCategoryDetailsScreen(
                         }
                     }
                     val unassigned = rows.filter { statisticsVehicleForExpense(category, it) == null }
-                    if (category != "وقود" && unassigned.isNotEmpty()) {
+                    if (category != "وقود" && category != "كارتات ورسوم عبور" && unassigned.isNotEmpty()) {
                         Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text("مصروفات لم تُحدد سيارتها", color = FinanceDark, fontWeight = FontWeight.Bold)
@@ -1112,23 +1112,7 @@ private fun ExpenseCategoryDetailsScreen(
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
-                                    items.forEach { expense ->
-                                        Spacer(Modifier.height(7.dp))
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                expense.employeeName.ifBlank { "موظف غير محدد" },
-                                                Modifier.weight(1f),
-                                                color = FinanceMuted,
-                                                fontSize = 12.sp
-                                            )
-                                            Text(
-                                                "${statisticsMoney(expense.amount)} ج",
-                                                color = FinanceDark,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
+
                                 }
                             }
                         }
