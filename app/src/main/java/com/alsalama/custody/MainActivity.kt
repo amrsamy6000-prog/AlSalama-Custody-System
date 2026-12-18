@@ -1500,10 +1500,12 @@ private fun PersonExpensesScreen(
         .groupBy { expenseDayStart(it.createdAt!!).time }
         .toSortedMap(compareByDescending { it })
     val activeExpenseIds = activeExpenses.map { it.id }.toSet()
-    LaunchedEffect(activeExpenseIds) {
+    LaunchedEffect(activeExpenseIds, custodyMovements) {
         // Keep first-view markers visible for this visit; remember them for the next visit.
         newOnThisVisitExpenseIds = activeExpenseIds - seenExpenseIds
         seenExpenseIds = seenExpenseIds + activeExpenseIds
+        // If the statement is already open when fresh custody activity arrives, clear its icon badge too.
+        SalamaPush.clearNotificationsForEmployee(context, person)
     }
     LaunchedEffect(seenExpenseIds) {
         seenPreferences.edit().putStringSet("seen_ids", seenExpenseIds).apply()
