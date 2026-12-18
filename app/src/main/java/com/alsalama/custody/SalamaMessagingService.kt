@@ -27,7 +27,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val SALAMA_CHANNEL_ID = "salama_updates_v3"
+private const val SALAMA_CHANNEL_ID = "salama_updates_v4"
 private const val SALAMA_WORKER_URL = "https://alsalama-auth.amrsamy6000.workers.dev/notify"
 
 class SalamaMessagingService : FirebaseMessagingService() {
