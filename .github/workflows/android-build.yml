@@ -1,5 +1,5 @@
 name: Android Debug Build
-# Build includes approved category review and monthly statistics layout.
+# Build includes approved category review, monthly statistics, and font-scale-safe entitlement totals.
 
 on:
   workflow_dispatch:
