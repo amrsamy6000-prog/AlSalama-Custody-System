@@ -400,6 +400,14 @@ private fun SignedInScreen(
         }
     }
 
+    // Reading an employee's custody statement marks that employee's pending push alerts as read.
+    // Android launcher badges are based on active notifications, so cancelling them updates the icon count.
+    LaunchedEffect(account.code, selectedPerson) {
+        selectedPerson?.let { person ->
+            SalamaPush.clearNotificationsForEmployee(context, person)
+        }
+    }
+
     // Android system Back navigates through the in-app screens.
     androidx.activity.compose.BackHandler(
         enabled = openedSection != null || selectedPerson != null || showSettlement || showFunding || showFinancialActions || showStatistics || showNotifications || showWorkerAdvances || showQuickAdvance || professionalMode
