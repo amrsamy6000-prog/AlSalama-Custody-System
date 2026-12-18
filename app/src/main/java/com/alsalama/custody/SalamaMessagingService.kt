@@ -10,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -26,7 +27,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val SALAMA_CHANNEL_ID = "salama_updates_v2"
+private const val SALAMA_CHANNEL_ID = "salama_updates_v3"
 private const val SALAMA_WORKER_URL = "https://alsalama-auth.amrsamy6000.workers.dev/notify"
 
 class SalamaMessagingService : FirebaseMessagingService() {
@@ -43,7 +44,6 @@ class SalamaMessagingService : FirebaseMessagingService() {
         val body = message.data["body"]?.takeIf { it.isNotBlank() }
             ?: message.notification?.body?.takeIf { it.isNotBlank() }
             ?: "لديك تحديث جديد."
-        SalamaPush.playNotificationSound()
         SalamaPush.showNotification(this, title, body, message.data["eventType"].orEmpty(), message.data["documentId"].orEmpty(), message.data["employeeName"].orEmpty())
     }
 }
@@ -171,10 +171,13 @@ internal object SalamaPush {
                 SALAMA_CHANNEL_ID, "تحديثات العهد والمصروفات", NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "إشعارات المصروفات وتمويل وتصفية العهد"
-                setSound(null, AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build())
+                setSound(
+                    Uri.parse("android.resource://${context.packageName}/${R.raw.nice_notification}"),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
             }
             manager.createNotificationChannel(channel)
         }
