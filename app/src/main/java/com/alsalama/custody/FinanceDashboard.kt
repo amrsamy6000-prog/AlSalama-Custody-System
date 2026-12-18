@@ -1025,42 +1025,21 @@ private fun ExpenseCategoryDetailsScreen(
             when (category) {
                 "وقود", "صيانة سيارات", "كارتات ورسوم عبور" -> {
                     StatisticsVehicles.forEach { vehicle ->
-                        val vehicleRows = rows.filter { statisticsVehicleForExpense(category, it) == vehicle.name }
-                            .sortedByDescending { it.date?.time ?: 0L }
-                        if (vehicleRows.isNotEmpty()) {
-                            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(vehicle.icon, fontSize = 27.sp)
-                                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                            Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text("${statisticsMoney(vehicleRows.sumOf { it.amount })} جنيه", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    if (category == "صيانة سيارات") {
-                                        vehicleRows.forEach { expense ->
-                                            Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Column(Modifier.weight(1f)) {
-                                                    Text(expense.employeeName.ifBlank { "موظف غير محدد" }, color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                                    Text(expense.description.ifBlank { category }, color = FinanceMuted, fontSize = 11.sp)
-                                                }
-                                                Text("${statisticsMoney(expense.amount)} ج", color = FinanceDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(vehicle.icon, fontSize = 27.sp)
-                                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                        Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("لا توجد مصروفات", color = FinanceMuted, fontSize = 12.sp)
-                                    }
-                                    Text("0 جنيه", color = FinanceGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
+                        val vehicleAmount = rows
+                            .filter { statisticsVehicleForExpense(category, it) == vehicle.name }
+                            .sumOf { it.amount }
+                        Card(
+                            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(vehicle.name, color = FinanceDark, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("${statisticsMoney(vehicleAmount)} جنيه", color = FinanceGreen, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
