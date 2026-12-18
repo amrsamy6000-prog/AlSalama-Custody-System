@@ -236,7 +236,8 @@ class MainActivity : ComponentActivity() {
             ?: intent?.getStringExtra("documentId").orEmpty()
         val employeeName = intent?.getStringExtra("salama_employee_name")
             ?: intent?.getStringExtra("employeeName").orEmpty()
-        if (eventType != "expense" || documentId.isBlank() || employeeName.isBlank()) return null
+        if (eventType !in setOf("expense", "funding", "settlement") ||
+            documentId.isBlank() || employeeName.isBlank()) return null
         return NotificationTarget(eventType, documentId, employeeName)
     }
 
@@ -349,14 +350,20 @@ private fun SignedInScreen(
     val isRegularEmployee = !isFinance && !isAdminManager
     var highlightedExpenseId by remember(account.code) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(account.code, notificationTarget?.documentId) {
+    LaunchedEffect(account.code, notificationTarget?.eventType, notificationTarget?.documentId) {
         notificationTarget?.let { target ->
-            if (target.eventType == "expense") {
-                val canonicalPerson = canonicalExpensePersonName(target.employeeName)
+            val isExpenseNotification = target.eventType == "expense"
+            val targetPerson = if (isExpenseNotification) {
+                canonicalExpensePersonName(target.employeeName)
+            } else {
+                target.employeeName
+            }
+
+            if (isExpenseNotification) {
                 // The first route to display this expense (notification OR expense page) owns its
                 // one-time animation. Reopening an already-seen notification must not replay it.
                 val seenPrefs = context.getSharedPreferences(
-                    "seen_expenses_$canonicalPerson", Context.MODE_PRIVATE
+                    "seen_expenses_$targetPerson", Context.MODE_PRIVATE
                 )
                 val seenIds = seenPrefs.getStringSet("seen_ids", emptySet())?.toMutableSet()
                     ?: mutableSetOf()
@@ -366,18 +373,30 @@ private fun SignedInScreen(
                 seenPrefs.edit().putStringSet("seen_ids", seenIds).apply()
                 context.getSharedPreferences("alsalama_finance_unread", Context.MODE_PRIVATE)
                     .edit()
-                    .putLong("last_read_$canonicalPerson", System.currentTimeMillis())
+                    .putLong("last_read_$targetPerson", System.currentTimeMillis())
                     .apply()
-                selectedPerson = target.employeeName
-                professionalMode = true
-                openedSection = null
-                showSettlement = false
-                showFunding = false
-                showFinancialActions = false
-                showStatistics = false
-                showNotifications = false
-                onNotificationHandled()
+            } else {
+                // Funding and settlement records belong to the employee's financial statement.
+                // Open that employee directly; do not show the expense highlight animation.
+                highlightedExpenseId = null
             }
+
+            selectedPerson = targetPerson
+            if (isAdminManager) professionalMode = true
+
+            // A notification tap must take priority over whichever screen was already open,
+            // including worker advances and the quick-advance dialog.
+            openedSection = null
+            showSettlement = false
+            showFunding = false
+            showFinancialActions = false
+            showStatistics = false
+            showNotifications = false
+            showWorkerAdvances = false
+            showQuickAdvance = false
+            returnToFinancialActions = false
+            returnToAdminTools = false
+            onNotificationHandled()
         }
     }
 
