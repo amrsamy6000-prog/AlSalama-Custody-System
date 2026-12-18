@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
@@ -21,15 +22,18 @@ class SalamaApplication : Application() {
             val notifications = getSystemService(NotificationManager::class.java)
             notifications.createNotificationChannel(
                 NotificationChannel(
-                    "salama_updates_v2",
+                    "salama_updates_v3",
                     "تحديثات العهد والمصروفات",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = "إشعارات المصروفات وتمويل وتصفية العهد"
-                    setSound(null, AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build())
+                    setSound(
+                        Uri.parse("android.resource://$packageName/${R.raw.nice_notification}"),
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
                 }
             )
         }
