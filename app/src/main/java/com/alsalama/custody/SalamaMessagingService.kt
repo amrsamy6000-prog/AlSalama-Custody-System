@@ -27,8 +27,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-// Version bump forces Android to create a fresh channel and apply the bundled custom ringtone.
-private const val SALAMA_CHANNEL_ID = "salama_updates_v4"
+// Version bump forces Android to create a fresh channel and apply the supplied Nice notification tone.
+private const val SALAMA_CHANNEL_ID = "salama_updates_v5"
 private const val SALAMA_WORKER_URL = "https://alsalama-auth.amrsamy6000.workers.dev/notify"
 
 class SalamaMessagingService : FirebaseMessagingService() {
