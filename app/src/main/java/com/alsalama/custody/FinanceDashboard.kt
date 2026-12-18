@@ -888,7 +888,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { item ->
                         Card(
-                            Modifier.weight(1f).padding(bottom = 9.dp).clickable(enabled = item.name in DetailedStatisticsCategories) {
+                            Modifier.weight(1f).padding(bottom = 9.dp).clickable {
                                 selectedCategory = item.name
                             },
                             shape = RoundedCornerShape(14.dp),
@@ -1088,6 +1088,47 @@ private fun ExpenseCategoryDetailsScreen(
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(employee, Modifier.weight(1f), color = FinanceDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     Text("${statisticsMoney(amount)} جنيه", color = FinanceGreen, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                }
+                else -> {
+                    rows.groupBy { it.description.trim().ifBlank { "تفاصيل غير محددة" } }
+                        .map { (subcategory, items) -> subcategory to items.sortedByDescending { it.date?.time ?: 0L } }
+                        .sortedByDescending { entry -> entry.second.sumOf { it.amount } }
+                        .forEach { (subcategory, items) ->
+                            Card(
+                                Modifier.fillMaxWidth().padding(bottom = 9.dp),
+                                shape = RoundedCornerShape(13.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(subcategory, Modifier.weight(1f), color = FinanceDark, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text(
+                                            "${statisticsMoney(items.sumOf { it.amount })} جنيه",
+                                            color = FinanceGreen,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                    items.forEach { expense ->
+                                        Spacer(Modifier.height(7.dp))
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                expense.employeeName.ifBlank { "موظف غير محدد" },
+                                                Modifier.weight(1f),
+                                                color = FinanceMuted,
+                                                fontSize = 12.sp
+                                            )
+                                            Text(
+                                                "${statisticsMoney(expense.amount)} ج",
+                                                color = FinanceDark,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
