@@ -465,7 +465,7 @@ internal fun WorkerAdvancesManagementScreen(createdBy: String, onBack: () -> Uni
                                     Text(
                                         "مستحقات $holderName",
                                         color = Color(0xFFFFE6A3),
-                                        fontSize = 15.sp,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.Black,
                                         maxLines = 1,
                                         softWrap = false
