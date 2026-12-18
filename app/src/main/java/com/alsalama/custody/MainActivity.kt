@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -327,6 +328,8 @@ private fun SignedInScreen(
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
+    // Retain each destination's saveable UI state (including scroll offsets) while another screen is open.
+    val screenStateHolder = rememberSaveableStateHolder()
     var openedSection by remember(account.code) { mutableStateOf<String?>(null) }
     var professionalMode by remember(account.code) { mutableStateOf(false) }
     var selectedPerson by remember(account.code) { mutableStateOf<String?>(null) }
@@ -407,29 +410,37 @@ private fun SignedInScreen(
     }
 
     if (showQuickAdvance) {
-        WorkerAdvanceEntryScreen(custodyHolder = account.displayName, createdBy = account.displayName, onBack = { showQuickAdvance = false }, onSaved = { showQuickAdvance = false })
+        screenStateHolder.SaveableStateProvider("screen:${account.code}:WorkerAdvanceEntryScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            WorkerAdvanceEntryScreen(custodyHolder = account.displayName, createdBy = account.displayName, onBack = { showQuickAdvance = false }, onSaved = { showQuickAdvance = false })
+            }
         return
     }
     if (showWorkerAdvances) {
-        WorkerAdvancesManagementScreen(
+        screenStateHolder.SaveableStateProvider("screen:${account.code}:WorkerAdvancesManagementScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            WorkerAdvancesManagementScreen(
             createdBy = account.displayName,
             onBack = { showWorkerAdvances = false; if (returnToFinancialActions) showFinancialActions = true },
             canClear = isFinance
         )
+            }
         return
     }
     if (showSettlement) {
-        CustodySettlementScreen(employee = selectedPerson.orEmpty(), createdBy = account.displayName, onBack = { showSettlement = false })
+        screenStateHolder.SaveableStateProvider("screen:${account.code}:CustodySettlementScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            CustodySettlementScreen(employee = selectedPerson.orEmpty(), createdBy = account.displayName, onBack = { showSettlement = false })
+            }
         return
     }
 
     if (showNotifications) {
         val allowed = if (account.displayName == "أحمد حمدي") listOf(account.displayName) else null
-        ActivityNotificationsScreen(allowed) {
+        screenStateHolder.SaveableStateProvider("screen:${account.code}:ActivityNotificationsScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ActivityNotificationsScreen(allowed) {
             showNotifications = false
             if (returnToAdminTools) { openedSection = "التقارير والإعدادات"; returnToAdminTools = false }
             else if (returnToFinancialActions) showFinancialActions = true
         }
+            }
         return
     }
 
@@ -438,40 +449,49 @@ private fun SignedInScreen(
             "جميع العهد والمصروفات", "الاطلاع على جميع العهد والمصروفات" ->
                 if (isAdminManager) {
                     if (selectedPerson != null) {
-                        PersonExpensesScreen(
+                        screenStateHolder.SaveableStateProvider("screen:${account.code}:PersonExpensesScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            PersonExpensesScreen(
                             person = selectedPerson.orEmpty(),
                             onSettle = { },
                             onBack = { selectedPerson = null },
                             onSignOut = onSignOut,
                             canSettle = false
                         )
+            }
                     } else {
-                        FinanceDashboardScreen(
+                        screenStateHolder.SaveableStateProvider("screen:${account.code}:FinanceDashboardScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            FinanceDashboardScreen(
                             onOpenPerson = { person -> selectedPerson = person },
                             onOpenFinancialActions = {},
                             onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
                             onSignOut = onSignOut,
                             headerName = account.displayName,
                         )
+            }
                     }
                 } else {
-                    ManagedExpensesScreen(
+                    screenStateHolder.SaveableStateProvider("screen:${account.code}:ManagedExpensesScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ManagedExpensesScreen(
                         title = openedSection.orEmpty(),
                         allowedEmployees = null,
                         reviewOnly = false,
                         onBack = { openedSection = null }
                     )
+            }
                 }
             "البحث عن المصروفات" ->
-                ManagedExpensesScreen(
+                screenStateHolder.SaveableStateProvider("screen:${account.code}:ManagedExpensesScreen:2:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ManagedExpensesScreen(
                     title = "البحث عن المصروفات",
                     allowedEmployees = null,
                     reviewOnly = false,
                     onBack = { openedSection = null }
                 )
+            }
             "مصروفات تحتاج مراجعة", "مراجعة المصروفات غير المصنفة" ->
                 if (account.displayName in setOf("عمرو سامي", "عمرو", "عبدالله", "عبدالله ممدوح")) {
-                    ManagedExpensesScreen(
+                    screenStateHolder.SaveableStateProvider("screen:${account.code}:ManagedExpensesScreen:3:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ManagedExpensesScreen(
                         title = openedSection.orEmpty(),
                         allowedEmployees = null,
                         reviewOnly = true,
@@ -481,51 +501,69 @@ private fun SignedInScreen(
                         },
                         canReview = true
                     )
+            }
                 } else {
-                    RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+                    screenStateHolder.SaveableStateProvider("screen:${account.code}:RoleAndAppInfoScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            }
                 }
             "السجل" ->
-                ManagedExpensesScreen(
+                screenStateHolder.SaveableStateProvider("screen:${account.code}:ManagedExpensesScreen:4:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ManagedExpensesScreen(
                     title = "سجل المصروفات",
                     allowedEmployees = null,
                     reviewOnly = false,
                     onBack = { openedSection = null; if (returnToFinancialActions) showFinancialActions = true },
                     historyMode = true
                 )
+            }
             "التقارير والإعدادات", "التقارير", "معلومات التطبيق", "إدارة المستخدمين والصلاحيات" ->
-                RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+                screenStateHolder.SaveableStateProvider("screen:${account.code}:RoleAndAppInfoScreen:2:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            }
             "الاطلاع على بياناته المالية فقط" ->
-                PersonExpensesScreen(
+                screenStateHolder.SaveableStateProvider("screen:${account.code}:PersonExpensesScreen:2:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            PersonExpensesScreen(
                     person = account.displayName,
                     onSettle = {},
                     onBack = { openedSection = null },
                     onSignOut = onSignOut,
                     canSettle = false
                 )
+            }
             "تسجيل مصروفاته الشخصية", "تسجيل مصروفاته الشخصية" ->
-                ExpenseQuickEntryScreen(
+                screenStateHolder.SaveableStateProvider("screen:${account.code}:ExpenseQuickEntryScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ExpenseQuickEntryScreen(
                     account = account,
                     onProfessional = { openedSection = null },
                     onSignOut = onSignOut,
                     allowBeneficiarySelection = false,
                     onQuickAdvance = { showQuickAdvance = true }
                 )
-            else -> RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            }
+            else -> screenStateHolder.SaveableStateProvider("screen:${account.code}:RoleAndAppInfoScreen:3:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            RoleAndAppInfoScreen(account.displayName, account.roleTitle) { openedSection = null }
+            }
         }
         return
     }
 
     if (isAdminManager && showStatistics) {
-        ExpenseStatisticsScreen(onBack = { showStatistics = false })
+        screenStateHolder.SaveableStateProvider("screen:${account.code}:ExpenseStatisticsScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            ExpenseStatisticsScreen(onBack = { showStatistics = false })
+            }
         return
     }
 
     if (isFinance) {
         if (showStatistics) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:ExpenseStatisticsScreen:2:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             ExpenseStatisticsScreen(onBack = { showStatistics = false; if (returnToFinancialActions) showFinancialActions = true })
+            }
             return
         }
         if (showFinancialActions) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:FinancialActionsScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             FinancialActionsScreen(
                 onFundCustody = { returnToFinancialActions = true; showFinancialActions = false; showFunding = true },
                 onOpenStatistics = { returnToFinancialActions = true; showFinancialActions = false; showStatistics = true },
@@ -536,16 +574,20 @@ private fun SignedInScreen(
                 onBack = { showFinancialActions = false; returnToFinancialActions = false },
                 onSignOut = onSignOut
             )
+            }
             return
         }
         if (showFunding) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:FundingEntryScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             FundingEntryScreen(
                 createdBy = account.displayName,
                 onBack = { showFunding = false; if (returnToFinancialActions) showFinancialActions = true }
             )
+            }
             return
         }
         if (selectedPerson != null) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:PersonExpensesScreen:3:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             PersonExpensesScreen(
                 person = selectedPerson.orEmpty(),
                 onSettle = { showSettlement = true },
@@ -553,9 +595,11 @@ private fun SignedInScreen(
                 onSignOut = onSignOut,
                 highlightExpenseId = highlightedExpenseId
             )
+            }
             return
         }
-        FinanceDashboardScreen(
+        screenStateHolder.SaveableStateProvider("screen:${account.code}:FinanceDashboardScreen:2:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
+            FinanceDashboardScreen(
             onOpenPerson = { person ->
                 selectedPerson = person
             },
@@ -563,6 +607,7 @@ private fun SignedInScreen(
             onOpenWorkerAdvances = { returnToFinancialActions = false; showWorkerAdvances = true },
             onSignOut = onSignOut
         )
+            }
         return
     }
 
@@ -570,6 +615,7 @@ private fun SignedInScreen(
     // Their quick worker-advance action and professional-mode entry are part of this home screen.
     if (isRegularEmployee || isAdminManager) {
         if (selectedPerson != null) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:PersonExpensesScreen:4:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             PersonExpensesScreen(
                 person = selectedPerson.orEmpty(),
                 onSettle = {},
@@ -578,7 +624,9 @@ private fun SignedInScreen(
                 canSettle = false,
                 highlightExpenseId = highlightedExpenseId
             )
+            }
         } else if (!professionalMode) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:ExpenseQuickEntryScreen:2:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             ExpenseQuickEntryScreen(
                 account = account,
                 onProfessional = { professionalMode = true },
@@ -586,7 +634,9 @@ private fun SignedInScreen(
                 onSignOut = onSignOut,
                 onQuickAdvance = { showQuickAdvance = true }
             )
+            }
         } else if (isAdminManager) {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:FinanceDashboardScreen:3:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             FinanceDashboardScreen(
                 showManagerTools = true,
                 onOpenPerson = { person -> selectedPerson = person },
@@ -597,7 +647,9 @@ private fun SignedInScreen(
                 onSignOut = onSignOut,
                 headerName = account.displayName
             )
+            }
         } else {
+            screenStateHolder.SaveableStateProvider("screen:${account.code}:PersonExpensesScreen:5:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
             PersonExpensesScreen(
                 person = account.displayName,
                 onSettle = {},
@@ -606,6 +658,7 @@ private fun SignedInScreen(
                 canSettle = false,
                 highlightExpenseId = highlightedExpenseId
             )
+            }
         }
         return
     }
