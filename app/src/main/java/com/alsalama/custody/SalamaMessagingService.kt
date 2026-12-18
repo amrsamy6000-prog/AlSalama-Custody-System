@@ -10,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Bundle
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -195,6 +196,7 @@ internal object SalamaPush {
                     (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
             )
         }
+        val notificationTag = "salama:${employeeName}:${eventType}:${documentId}"
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, SALAMA_CHANNEL_ID)
         } else {
@@ -206,10 +208,33 @@ internal object SalamaPush {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .addExtras(Bundle().apply {
+                putString("salama_employee_name", employeeName)
+                putString("salama_event_type", eventType)
+                putString("salama_document_id", documentId)
+            })
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setDefaults(0)
             .build()
-        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        // A stable tag lets the app remove this exact employee's badge contribution when read.
+        manager.notify(notificationTag, 0, notification)
+    }
+
+    fun clearNotificationsForEmployee(context: android.content.Context, employeeName: String) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val names = when (employeeName) {
+            "عمرو", "عمرو سامي" -> setOf("عمرو", "عمرو سامي")
+            else -> setOf(employeeName)
+        }
+        manager.activeNotifications
+            .filter { active ->
+                val storedName = active.notification.extras?.getString("salama_employee_name")
+                storedName in names || names.any { name ->
+                    active.tag?.startsWith("salama:$name:") == true
+                }
+            }
+            .forEach { active -> manager.cancel(active.tag, active.id) }
     }
 }
