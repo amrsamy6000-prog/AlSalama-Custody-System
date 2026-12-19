@@ -695,7 +695,8 @@ private fun statisticsVehicleForExpense(category: String, row: StatisticsExpense
 }
 
 private val ApprovedExpenseCategories = listOf(
-    "مأكولات ومشروبات",
+    "إكراميات",
+    "مأكولات ومشروبات"
     "مواصلات وانتقالات",
     "وقود",
     "صيانة سيارات",
@@ -711,7 +712,7 @@ private fun statisticsCategoryName(raw: String): String = when (raw.trim()) {
     "صيانة ومصنعية" -> "صيانة سيارات"
     "خامات وقطع غيار ومستلزمات تشغيل" -> "خامات"
     "كارتة ورسوم عبور", "كارتا ورسوم عبور", "كرتة ورسوم عبور" -> "كارتات ورسوم عبور"
-    "إكراميات" -> "أخرى"
+    "إكراميات" -> "إكراميات"
     else -> raw.trim().takeIf { it in ApprovedExpenseCategories } ?: "أخرى"
 }
 
@@ -723,6 +724,7 @@ private fun statisticsCategoryIcon(category: String): String = when (category) {
     "مواصلات وانتقالات", "نقل وشحن" -> "🚚"
     "صيانة سيارات" -> "🚗"
     "كارتات ورسوم عبور" -> "🛣️"
+    "إكراميات" -> "🤝"
     else -> "📌"
 }
 
@@ -773,7 +775,7 @@ private fun statisticsMonthLabel(year: Int, month: Int): String {
 }
 
 @Composable
-internal fun ExpenseStatisticsScreen(onBack: () -> Unit, allowEditOtherExpenses: Boolean = false) {
+internal fun ExpenseStatisticsScreen(onBack: () -> Unit, allowEditExpenseCategories: Boolean = false) {
     var expenseRows by remember { mutableStateOf<List<StatisticsExpenseRow>>(emptyList()) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -788,7 +790,7 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit, allowEditOtherExpenses:
     var otherCategoryMenuExpanded by remember { mutableStateOf(false) }
     var savingOtherCategory by remember { mutableStateOf(false) }
     var otherCategoryMessage by remember { mutableStateOf<String?>(null) }
-    val editableExpenseCategories = listOf("مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات", "مستلزمات إنتاج", "خامات", "كارتات ورسوم عبور", "نقل وشحن", "أخرى")
+    val editableExpenseCategories = listOf("إكراميات", "مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات", "مستلزمات إنتاج", "خامات", "كارتات ورسوم عبور", "نقل وشحن", "أخرى")
 
     // Keep the current month and year synchronized when the calendar rolls over.
     LaunchedEffect(Unit) {
@@ -820,7 +822,8 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit, allowEditOtherExpenses:
                         val description = doc.getString("description").orEmpty()
                         val storedCategory = doc.getString("category").orEmpty()
                         val detectedCategory = classifyExpense(description).category
-                        val category = if (detectedCategory in DetailedStatisticsCategories) detectedCategory else storedCategory.ifBlank { detectedCategory }
+                        // The stored category must remain authoritative after a manager manually moves an expense.
+                        val category = storedCategory.ifBlank { detectedCategory }
                         StatisticsExpenseRow(
                             id = doc.id,
                             category = category,
@@ -858,8 +861,8 @@ internal fun ExpenseStatisticsScreen(onBack: () -> Unit, allowEditOtherExpenses:
             rows = selectedCategoryRows,
             selectedYear = selectedYear,
             selectedMonth = selectedMonth,
-            allowEditOtherExpenses = allowEditOtherExpenses,
-            onEditOtherExpense = { row ->
+            allowEditExpenseCategories = allowEditExpenseCategories,
+            onEditExpenseCategory = { row ->
                 editingOtherExpense = row
                 selectedOtherCategory = statisticsCategoryName(row.category).takeIf { it in editableExpenseCategories } ?: "أخرى"
                 otherCategoryMessage = null
@@ -1084,8 +1087,8 @@ private fun ExpenseCategoryDetailsScreen(
     rows: List<StatisticsExpenseRow>,
     selectedYear: Int,
     selectedMonth: Int,
-    allowEditOtherExpenses: Boolean,
-    onEditOtherExpense: (StatisticsExpenseRow) -> Unit,
+    allowEditExpenseCategories: Boolean,
+    onEditExpenseCategory: (StatisticsExpenseRow) -> Unit,
     onBack: () -> Unit
 ) {
     val total = rows.sumOf { it.amount }
@@ -1163,12 +1166,12 @@ private fun ExpenseCategoryDetailsScreen(
                         }
                 }
                 else -> {
-                    if (category == "أخرى" && allowEditOtherExpenses) {
+                    if (category == "أخرى" && allowEditExpenseCategories) {
                         rows.sortedByDescending { it.date?.time ?: 0L }.forEach { row ->
                             Card(
                                 Modifier.fillMaxWidth().padding(bottom = 9.dp).combinedClickable(
                                     onClick = {},
-                                    onDoubleClick = { onEditOtherExpense(row) }
+                                    onDoubleClick = { onEditExpenseCategory(row) }
                                 ),
                                 shape = RoundedCornerShape(13.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White)
@@ -1183,7 +1186,7 @@ private fun ExpenseCategoryDetailsScreen(
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
-                                    Text("اضغط مرتين لتعديل التصنيف", color = FinanceMuted, fontSize = 10.sp)
+                                    Text("اضغط مرتين لنقل المصروف إلى تصنيف آخر", color = FinanceMuted, fontSize = 10.sp)
                                 }
                             }
                         }
@@ -1210,6 +1213,23 @@ private fun ExpenseCategoryDetailsScreen(
                                     }
                                 }
                             }
+                    }
+                }
+            }
+            if (allowEditExpenseCategories && category != "أخرى" && rows.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("نقل مصروف إلى تصنيف آخر", color = FinanceDark, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("اختر المصروف المطلوب ثم اضغط نقل التصنيف.", color = FinanceMuted, fontSize = 11.sp)
+                Spacer(Modifier.height(7.dp))
+                rows.sortedByDescending { it.date?.time ?: 0L }.forEach { row ->
+                    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(row.description.trim().ifBlank { "مصروف بدون وصف" }, color = FinanceDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("${statisticsMoney(row.amount)} جنيه", color = FinanceGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(onClick = { onEditExpenseCategory(row) }) { Text("نقل التصنيف", color = FinanceGreen, fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
             }
