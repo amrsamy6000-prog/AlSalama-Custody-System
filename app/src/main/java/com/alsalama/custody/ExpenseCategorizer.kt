@@ -90,7 +90,7 @@ private fun learnedCategory(
         val category = example.category
         if (category !in listOf(
                 "مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات",
-                "مستلزمات إنتاج", "خامات", "تشغيل ومصنعية", "كارتات ورسوم عبور",
+                "إكراميات", "مستلزمات إنتاج", "خامات", "تشغيل ومصنعية", "كارتات ورسوم عبور",
                 "نقل وشحن", "أخرى"
             )) return@mapNotNull null
         val sample = normalizeExpenseText(example.description)
@@ -127,8 +127,16 @@ internal fun classifyExpense(
         return ExpenseClassification(it, false)
     }
 
-    // These descriptions are intentionally reviewed manually; don't infer a category from fragments.
-    if (hasAnyPhrase(text, listOf("دخان", "إكرامية", "إكراميات", "اكراميه", "اكراميات"))) {
+    // Gratuities and tips have their own category, including common spelling variants.
+    if (hasAnyPhrase(text, listOf(
+            "إكرامية", "إكراميات", "اكراميه", "اكراميات", "بقشيش", "بقشيش للعامل",
+            "إكرامية للعامل", "إكرامية للسائق", "إكرامية للبواب", "تيب"
+        ))) {
+        return ExpenseClassification("إكراميات", false)
+    }
+
+    // Smoke-related descriptions remain intentionally reviewable.
+    if (hasAnyPhrase(text, listOf("دخان"))) {
         return ExpenseClassification("أخرى", true)
     }
 
