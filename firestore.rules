@@ -29,20 +29,32 @@ service cloud.firestore {
         && request.resource.data.employeeName is string
         && request.resource.data.employeeCode is string
         && request.resource.data.status == 'active';
-      // Managers may only classify an expense that the app explicitly marked as unclassified.
-      // No amount, description, employee, or custody fields can be changed through this path.
+      // Amr and Abdullah may move an expense between approved categories.
+      // This path changes only category; amount, description, employee and custody data remain immutable.
       allow update: if isVerifiedEmployee()
-        && request.auth.token.employee_name in ['عمرو سامي', 'عبدالله', 'عبدالله ممدوح']
-        && resource.data.needsManagerReview == true
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'category', 'needsManagerReview', 'reviewStatus'
-        ])
-        && request.resource.data.category in [
-          'مأكولات ومشروبات', 'مواصلات وانتقالات', 'وقود', 'صيانة سيارات',
-          'مستلزمات إنتاج', 'خامات', 'تشغيل ومصنعية', 'كارتات ورسوم عبور', 'نقل وشحن', 'أخرى'
-        ]
-        && request.resource.data.needsManagerReview == false
-        && request.resource.data.reviewStatus == 'reviewed';
+        && request.auth.token.employee_name in ['عمرو سامي', 'عمرو', 'عبدالله', 'عبدالله ممدوح']
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['category'])
+            && request.resource.data.category in [
+              'إكراميات', 'مأكولات ومشروبات', 'مواصلات وانتقالات', 'وقود', 'صيانة سيارات',
+              'مستلزمات إنتاج', 'خامات', 'تشغيل ومصنعية', 'كارتات ورسوم عبور', 'نقل وشحن', 'أخرى'
+            ]
+          )
+          ||
+          (
+            resource.data.needsManagerReview == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'category', 'needsManagerReview', 'reviewStatus'
+            ])
+            && request.resource.data.category in [
+              'إكراميات', 'مأكولات ومشروبات', 'مواصلات وانتقالات', 'وقود', 'صيانة سيارات',
+              'مستلزمات إنتاج', 'خامات', 'تشغيل ومصنعية', 'كارتات ورسوم عبور', 'نقل وشحن', 'أخرى'
+            ]
+            && request.resource.data.needsManagerReview == false
+            && request.resource.data.reviewStatus == 'reviewed'
+          )
+        );
       allow delete: if false;
     }
 
