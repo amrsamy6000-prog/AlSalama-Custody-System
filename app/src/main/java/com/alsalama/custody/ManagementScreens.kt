@@ -78,7 +78,7 @@ internal fun ManagedExpensesScreen(title: String, allowedEmployees: List<String>
     var savingReview by remember { mutableStateOf(false) }
     var reviewMessage by remember { mutableStateOf<String?>(null) }
     val reviewCategories = listOf(
-        "مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات",
+        "إكراميات", "مأكولات ومشروبات", "مواصلات وانتقالات", "وقود", "صيانة سيارات",
         "مستلزمات إنتاج", "خامات", "تشغيل ومصنعية", "كارتات ورسوم عبور", "نقل وشحن", "أخرى"
     )
     DisposableEffect(allowedEmployees) {
