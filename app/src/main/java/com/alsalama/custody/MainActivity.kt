@@ -577,7 +577,7 @@ private fun SignedInScreen(
 
     if (isAdminManager && showStatistics) {
         screenStateHolder.SaveableStateProvider("screen:${account.code}:ExpenseStatisticsScreen:1:${openedSection.orEmpty()}:${selectedPerson.orEmpty()}") {
-            ExpenseStatisticsScreen(onBack = { showStatistics = false }, allowEditOtherExpenses = true)
+            ExpenseStatisticsScreen(onBack = { showStatistics = false }, allowEditExpenseCategories = true)
             }
         return
     }
