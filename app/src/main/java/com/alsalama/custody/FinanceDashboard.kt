@@ -696,7 +696,7 @@ private fun statisticsVehicleForExpense(category: String, row: StatisticsExpense
 
 private val ApprovedExpenseCategories = listOf(
     "إكراميات",
-    "مأكولات ومشروبات"
+    "مأكولات ومشروبات",
     "مواصلات وانتقالات",
     "وقود",
     "صيانة سيارات",
